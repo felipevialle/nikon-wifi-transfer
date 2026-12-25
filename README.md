@@ -42,17 +42,26 @@ Feito e testado em protocolo para a **Nikon D5300**; deve funcionar com outras c
 
 ## Instalação
 
-Ainda não há versão publicada na Play Store. Clone o repositório, compile e instale:
+### Baixar o APK (mais fácil)
+
+1. No celular, abra a página de [Releases](https://github.com/felipevialle/nikon-wifi-transfer/releases/latest)
+   e baixe o arquivo `.apk`.
+2. Toque no arquivo baixado e permita a instalação de "fontes desconhecidas" quando o Android pedir.
+
+O app não está na Play Store. Os APKs das releases são assinados sempre com a mesma chave, então as
+próximas versões instalam por cima da anterior.
+
+### Compilar a partir do código
 
 ```bash
 git clone https://github.com/felipevialle/nikon-wifi-transfer.git
 ```
 
-### Android Studio
+#### Android Studio
 
 Abra a pasta do projeto no Android Studio (versão recente), espere o Gradle sincronizar e use **Run**.
 
-### Linha de comando
+#### Linha de comando
 
 Requer JDK 17+ e o Android SDK (com `ANDROID_HOME` definido ou um `local.properties` com `sdk.dir=...`).
 
@@ -65,6 +74,20 @@ O APK fica em `app/build/outputs/apk/debug/app-debug.apk`. Para instalar com o c
 ```bash
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
+
+#### APK de release assinado
+
+O build de release lê a chave de assinatura de um `keystore.properties` na raiz do projeto (fora do git):
+
+```properties
+storeFile=/caminho/para/release.jks
+storePassword=...
+keyAlias=release
+keyPassword=...
+```
+
+ou das variáveis de ambiente `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` e
+`RELEASE_KEY_PASSWORD`. Sem elas, `./gradlew :app:assembleRelease` gera um APK sem assinatura.
 
 ### Testes
 
