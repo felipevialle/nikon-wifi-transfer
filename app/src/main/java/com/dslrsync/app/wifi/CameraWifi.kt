@@ -17,16 +17,16 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.net.Inet4Address
 
-/** Como chegar à rede da câmera. */
+/** How to reach the camera network. */
 sealed interface WifiMode {
-    /** O app pede ao Android para conectar numa rede cujo SSID começa com [ssidPrefix]. */
+    /** The app asks Android to join a network whose SSID starts with [ssidPrefix]. */
     data class Specifier(val ssidPrefix: String, val password: String) : WifiMode
 
-    /** O usuário já conectou o celular na rede da câmera pelas configurações do Android. */
+    /** The user already joined the camera network in the Android Wi-Fi settings. */
     data object CurrentWifi : WifiMode
 }
 
-/** Rede Wi-Fi da câmera em uso e o IP provável da câmera nela. */
+/** The camera Wi-Fi network in use and the camera's likely IP on it. */
 data class CameraNetwork(val network: Network, val cameraIp: String?)
 
 sealed interface WifiStatus {
@@ -37,12 +37,14 @@ sealed interface WifiStatus {
     data object Unavailable : WifiStatus
 }
 
-class WifiUnavailableException(message: String) : IOException(message)
+/** The camera network could not be joined ([timedOut] = gave up waiting). */
+class WifiUnavailableException(val timedOut: Boolean) :
+    IOException(if (timedOut) "Timed out waiting for the camera Wi-Fi" else "Camera Wi-Fi unavailable")
 
 /**
- * Mantém um pedido de rede (NetworkRequest) para o Wi-Fi da câmera. Enquanto o pedido estiver
- * registrado, o Android não derruba a conexão por ela "não ter internet", e o tráfego do app
- * pode usar essa rede via [Network.getSocketFactory] mesmo com os dados móveis ativos.
+ * Holds a NetworkRequest for the camera Wi-Fi. While the request is registered, Android does not
+ * drop the connection for "having no internet", and the app can use that network through
+ * [Network.getSocketFactory] even with mobile data on.
  */
 class CameraWifi(context: Context) {
     private val cm = context.getSystemService(ConnectivityManager::class.java)
@@ -90,15 +92,15 @@ class CameraWifi(context: Context) {
         cm.requestNetwork(builder.build(), cb, timeoutMs)
     }
 
-    /** Espera a rede ficar disponível. */
+    /** Waits for the network to become available. */
     suspend fun awaitConnected(timeoutMs: Long): CameraNetwork {
         val result = withTimeoutOrNull(timeoutMs) {
             status.first { it is WifiStatus.Connected || it is WifiStatus.Unavailable || it is WifiStatus.Idle }
         }
         return when (result) {
             is WifiStatus.Connected -> result.camera
-            null -> throw WifiUnavailableException("Tempo esgotado esperando o Wi-Fi da câmera")
-            else -> throw WifiUnavailableException("Wi-Fi da câmera não encontrado ou conexão recusada")
+            null -> throw WifiUnavailableException(timedOut = true)
+            else -> throw WifiUnavailableException(timedOut = false)
         }
     }
 
@@ -112,10 +114,10 @@ class CameraWifi(context: Context) {
     }
 
     companion object {
-        /** Nikon usa 192.168.1.1 no modo ponto de acesso. */
+        /** Nikon cameras use 192.168.1.1 in access point mode. */
         const val DEFAULT_CAMERA_IP = "192.168.1.1"
 
-        /** A câmera é o servidor DHCP / gateway da própria rede. */
+        /** The camera is the DHCP server / gateway of its own network. */
         fun guessCameraIp(lp: LinkProperties?): String? {
             lp ?: return null
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -125,7 +127,7 @@ class CameraWifi(context: Context) {
                 val gw = route.gateway
                 route.isDefaultRoute && gw is Inet4Address && !gw.isAnyLocalAddress
             }?.gateway?.hostAddress?.let { return it }
-            // Sem gateway: assume o .1 da sub-rede do celular.
+            // No gateway: assume .1 on the phone's subnet.
             val own = lp.linkAddresses.map { it.address }.firstOrNull { it is Inet4Address } ?: return null
             val b = own.address.copyOf()
             b[3] = 1

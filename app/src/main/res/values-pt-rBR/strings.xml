@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Language menu -->
+    <string name="language">Idioma</string>
+    <string name="language_system">Padrão do sistema</string>
+
+    <!-- Connect screen -->
+    <string name="connect_before_title">Antes de conectar</string>
+    <string name="connect_step1">1. Na câmera: MENU → Configuração (chave) → Wi-Fi → Conexão de rede → Ativar.</string>
+    <string name="connect_step2">2. Toque em “Conectar à câmera” e escolha a rede dela (ex.: Nikon_WU2_0090B5…) no aviso do Android.</string>
+    <string name="connect_step3">3. Escolha as fotos e vídeos; o download continua com a tela bloqueada ou o app fechado.</string>
+    <string name="ssid_prefix_label">Nome da rede começa com</string>
+    <string name="wifi_password_label">Senha do Wi-Fi (vazio se a rede for aberta)</string>
+    <string name="connect_button">Conectar à câmera</string>
+    <string name="connect_current_wifi">Já conectei pelo Wi-Fi do Android</string>
+    <string name="connecting_wifi">Conectando ao Wi-Fi da câmera…</string>
+    <string name="connecting_camera">Abrindo sessão com a câmera…</string>
+    <string name="cancel">Cancelar</string>
+    <string name="advanced_show">Opções avançadas</string>
+    <string name="advanced_hide">Ocultar opções avançadas</string>
+    <string name="camera_ip_label">IP da câmera (vazio = automático)</string>
+    <string name="battery_title">Downloads longos com a tela bloqueada</string>
+    <string name="battery_text">Alguns celulares (Samsung, Xiaomi, Motorola…) encerram apps em segundo plano. Libere o %1$s da otimização de bateria para o download não ser interrompido.</string>
+    <string name="battery_button">Liberar</string>
+
+    <!-- Gallery -->
+    <string name="camera_default_name">Câmera</string>
+    <string name="gallery_reading">Lendo cartão… %1$d/%2$d</string>
+    <plurals name="gallery_files">
+        <item quantity="one">%d arquivo</item>
+        <item quantity="many">%d arquivos</item>
+        <item quantity="other">%d arquivos</item>
+    </plurals>
+    <string name="refresh">Atualizar lista</string>
+    <string name="disconnect">Desconectar</string>
+    <string name="reconnect">Reconectar</string>
+    <string name="retry">Tentar de novo</string>
+    <string name="filter_all">Todos</string>
+    <string name="filter_video">Vídeos</string>
+    <string name="hide_downloaded">Ocultar baixados</string>
+    <string name="select_all">Selecionar todos</string>
+    <string name="select_not_downloaded">Só os não baixados</string>
+    <string name="no_files">Nenhum arquivo</string>
+    <string name="no_date">Sem data</string>
+    <string name="day_format">EEE, d \'de\' MMM \'de\' yyyy</string>
+    <string name="select_day">Selecionar dia</string>
+    <string name="unselect_day">Desmarcar dia</string>
+    <string name="video">Vídeo</string>
+    <string name="item_selected">Selecionado</string>
+    <string name="item_not_selected">Não selecionado</string>
+    <string name="already_downloaded">Já baixado</string>
+    <plurals name="selection_count">
+        <item quantity="one">%d selecionado</item>
+        <item quantity="many">%d selecionados</item>
+        <item quantity="other">%d selecionados</item>
+    </plurals>
+    <string name="clear">Limpar</string>
+    <string name="download">Baixar</string>
+
+    <!-- Download panel and notifications -->
+    <string name="downloading_n_of">Baixando %1$d de %2$d</string>
+    <string name="bytes_of">%1$s de %2$s</string>
+    <string name="preparing_download">Preparando download…</string>
+    <string name="download_keeps_running">Pode bloquear a tela ou usar outros apps: o download continua.</string>
+    <string name="retrying">Conexão instável — tentando de novo (%1$d/%2$d)…</string>
+    <plurals name="downloads_done">
+        <item quantity="one">%d baixado</item>
+        <item quantity="many">%d baixados</item>
+        <item quantity="other">%d baixados</item>
+    </plurals>
+    <plurals name="downloads_failed">
+        <item quantity="one">%d com erro</item>
+        <item quantity="many">%d com erro</item>
+        <item quantity="other">%d com erro</item>
+    </plurals>
+    <plurals name="downloads_cancelled">
+        <item quantity="one">%d cancelado</item>
+        <item quantity="many">%d cancelados</item>
+        <item quantity="other">%d cancelados</item>
+    </plurals>
+    <string name="ok">OK</string>
+    <string name="channel_progress">Downloads em andamento</string>
+    <string name="channel_progress_desc">Progresso dos downloads da câmera</string>
+    <string name="channel_done">Downloads concluídos</string>
+    <string name="channel_done_desc">Aviso quando os downloads terminam</string>
+    <string name="notif_done_title">Download concluído</string>
+    <string name="notif_cancelled_title">Download cancelado</string>
+    <string name="notif_finished_title">Download finalizado</string>
+    <plurals name="notif_saved">
+        <item quantity="one">%d arquivo salvo</item>
+        <item quantity="many">%d arquivos salvos</item>
+        <item quantity="other">%d arquivos salvos</item>
+    </plurals>
+    <string name="notif_location">Fotos em Imagens/%1$s e vídeos em Filmes/%1$s.</string>
+
+    <!-- Errors -->
+    <string name="error_wifi_timeout">Tempo esgotado esperando o Wi-Fi da câmera.</string>
+    <string name="error_wifi_not_found">Wi-Fi da câmera não encontrado ou conexão recusada.</string>
+    <string name="error_refused">A câmera recusou a conexão. Feche outros apps conectados a ela e tente de novo.</string>
+    <string name="error_unreachable">A câmera não respondeu em %1$s. Confira se o Wi-Fi da câmera está ativo e se o celular está na rede dela.</string>
+    <string name="error_communication">Falha de comunicação com a câmera em %1$s: %2$s</string>
+    <string name="error_file_gone">%1$s não está mais no cartão.</string>
+    <string name="error_protocol">Erro da câmera: %1$s</string>
+    <string name="error_timeout">A câmera parou de responder (tempo esgotado).</string>
+    <string name="error_connection_lost">Conexão com a câmera perdida.</string>
+    <string name="error_storage">Não foi possível salvar o arquivo no celular.</string>
+</resources>

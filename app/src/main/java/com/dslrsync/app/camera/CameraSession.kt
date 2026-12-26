@@ -6,10 +6,7 @@ import com.dslrsync.app.settings.AppSettings
 import com.dslrsync.app.wifi.CameraNetwork
 import com.dslrsync.app.wifi.CameraWifi
 import com.dslrsync.app.wifi.WifiMode
-import com.dslrsync.app.wifi.WifiUnavailableException
-import com.dslrsync.ptp.PTPIP_PORT
 import com.dslrsync.ptp.PtpDataReceiver
-import com.dslrsync.ptp.PtpException
 import com.dslrsync.ptp.PtpIpClient
 import com.dslrsync.ptp.PtpIpInitException
 import com.dslrsync.ptp.PtpOperation
@@ -30,23 +27,21 @@ import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.FileNotFoundException
 import java.io.IOException
-import java.net.ConnectException
-import java.net.NoRouteToHostException
-import java.net.SocketTimeoutException
 import java.util.concurrent.ConcurrentHashMap
 
 sealed interface SessionState {
     data object Disconnected : SessionState
     data class Connecting(val step: Step) : SessionState
+
+    /** [model] is the camera model reported by the camera (may be blank). */
     data class Connected(val model: String) : SessionState
 
-    /** A conexão caiu; a lista de arquivos continua visível. */
-    data class Lost(val message: String) : SessionState
+    /** The connection dropped; the file list stays visible. */
+    data class Lost(val error: CameraError) : SessionState
 
-    /** A tentativa de conexão falhou. */
-    data class Failed(val message: String) : SessionState
+    /** The connection attempt failed. */
+    data class Failed(val error: CameraError) : SessionState
 
     enum class Step { WIFI, CAMERA }
 }
@@ -56,18 +51,18 @@ data class MediaListing(
     val total: Int = 0,
     val scanned: Int = 0,
     val loading: Boolean = false,
-    val error: String? = null,
+    val error: CameraError? = null,
 )
 
-/** O handle pertence a uma sessão anterior à atual. */
-private class StaleGenerationException : IOException("Sessão da câmera mudou")
+/** The handle belongs to a session older than the current one. */
+private class StaleGenerationException : IOException("Camera session changed")
 
 /**
- * Sessão com a câmera, compartilhada pela galeria e pelo serviço de download.
+ * Session with the camera, shared by the gallery and the download service.
  *
- * Todas as operações PTP passam por um [Mutex] justo (FIFO): enquanto um download lê blocos de
- * 1 MB, pedidos de miniatura entram na fila entre um bloco e outro, e a espera é cancelável
- * (miniaturas que saem da tela deixam a fila).
+ * Every PTP operation goes through a fair (FIFO) [Mutex]: while a download reads 1 MB chunks,
+ * thumbnail requests queue up between one chunk and the next, and waiting is cancellable
+ * (thumbnails that scroll off screen leave the queue).
  */
 class CameraSession(
     private val settings: AppSettings,
@@ -80,7 +75,7 @@ class CameraSession(
     @Volatile
     private var client: PtpIpClient? = null
 
-    /** Incrementa a cada nova conexão PTP (protegido por [mutex]). */
+    /** Incremented on every new PTP connection (guarded by [mutex]). */
     @Volatile
     private var generation = 0
     private val verifiedHandles = ConcurrentHashMap<String, Int>()
@@ -104,12 +99,12 @@ class CameraSession(
     private val listener = object : PtpIpClient.Listener {
         override fun onDisconnected(cause: Throwable?) {
             if (cause != null && !userDisconnected && _state.value is SessionState.Connected) {
-                _state.value = SessionState.Lost(describe(cause))
+                _state.value = SessionState.Lost(CameraError.from(cause))
             }
         }
     }
 
-    // ------------------------------------------------------------ conexão
+    // ------------------------------------------------------------ connection
 
     fun connect(mode: WifiMode) {
         connectJob?.cancel()
@@ -131,12 +126,12 @@ class CameraSession(
             } catch (e: Exception) {
                 closeClient()
                 wifi.release()
-                _state.value = SessionState.Failed(describe(e))
+                _state.value = SessionState.Failed(CameraError.from(e))
             }
         }
     }
 
-    /** Tenta restabelecer a sessão PTP depois de uma queda (botão "Reconectar"). */
+    /** Tries to re-establish the PTP session after a drop ("Reconnect" button). */
     fun reconnect() {
         if (userDisconnected) return
         connectJob?.cancel()
@@ -147,7 +142,7 @@ class CameraSession(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.value = SessionState.Lost(describe(e))
+                _state.value = SessionState.Lost(CameraError.from(e))
             }
         }
     }
@@ -193,25 +188,24 @@ class CameraSession(
                 if (attempt < attempts) delay(1_500L * attempt)
             }
         }
-        throw last ?: IOException("Falha ao conectar")
+        throw last ?: IOException("Could not connect")
     }
 
-    /** Devolve o cliente conectado; se [reconnect], tenta reabrir a sessão quando ela caiu. */
+    /** Returns the connected client; with [reconnect], tries to reopen the session if it dropped. */
     private suspend fun ensureClientLocked(reconnect: Boolean): PtpIpClient {
         client?.takeIf { it.isConnected }?.let { return it }
-        if (userDisconnected) throw IOException("Desconectado da câmera")
-        if (!reconnect) throw IOException("Sem conexão com a câmera")
+        if (userDisconnected) throw IOException("Disconnected from the camera")
+        if (!reconnect) throw IOException("No connection to the camera")
         client?.close()
         client = null
         val net = wifi.current ?: wifi.awaitConnected(20_000)
         val c = openClientLocked(net, attempts = 2)
-        // Os handles podem ter mudado: atualiza a lista em segundo plano.
+        // Handles may have changed: refresh the list in the background.
         scope.launch { loadMedia() }
         return c
     }
 
-    private fun modelOf(c: PtpIpClient): String =
-        c.deviceInfo?.model?.ifBlank { null } ?: c.cameraName.ifBlank { "Câmera" }
+    private fun modelOf(c: PtpIpClient): String = c.deviceInfo?.model?.ifBlank { null } ?: c.cameraName
 
     private fun closeClient() {
         val c = client
@@ -239,7 +233,7 @@ class CameraSession(
         }
     }
 
-    /** Executa [block] com acesso exclusivo à câmera. */
+    /** Runs [block] with exclusive access to the camera. */
     private suspend fun <T> withClient(
         reconnect: Boolean = false,
         expectedGeneration: Int? = null,
@@ -255,14 +249,14 @@ class CameraSession(
         }
     }
 
-    // ------------------------------------------------------------ listagem
+    // ------------------------------------------------------------ listing
 
     fun refresh() = loadMedia()
 
     private fun loadMedia() {
         listJob?.cancel()
         listJob = scope.launch {
-            // Primeira carga: mostra os itens conforme chegam. Atualização: troca no final.
+            // First load: show items as they arrive. Refresh: swap the list at the end.
             val progressive = _media.value.items.isEmpty()
             _media.update { it.copy(loading = true, error = null, scanned = 0) }
             var restarts = 0
@@ -272,13 +266,13 @@ class CameraSession(
                     return@launch
                 } catch (e: StaleGenerationException) {
                     if (++restarts > 3) {
-                        _media.update { it.copy(loading = false, error = describe(e)) }
+                        _media.update { it.copy(loading = false, error = CameraError.from(e)) }
                         return@launch
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    _media.update { it.copy(loading = false, error = describe(e)) }
+                    _media.update { it.copy(loading = false, error = CameraError.from(e)) }
                     return@launch
                 }
             }
@@ -291,7 +285,7 @@ class CameraSession(
             gen = generation
             c.getObjectHandles()
         }
-        // Handles crescem com o tempo: do fim para o começo = mais recentes primeiro.
+        // Handles grow over time: walking from the end gives the newest files first.
         val pending = ArrayDeque(handles.reversed())
         val seen = handles.toHashSet()
         var total = handles.size
@@ -307,8 +301,8 @@ class CameraSession(
                 null
             }
             if (info != null && info.isFolder) {
-                // Com parent = 0 a maioria das câmeras já devolve tudo; ainda assim, percorre as
-                // pastas para câmeras que só devolvem a raiz. Os já vistos são ignorados.
+                // With parent = 0 most cameras already return everything; still walk the folders
+                // for cameras that only return the root. Already-seen handles are skipped.
                 val children = try {
                     withClient(expectedGeneration = gen) { it.getObjectHandles(info.storageId, 0, h) }
                 } catch (e: PtpResponseException) {
@@ -338,7 +332,7 @@ class CameraSession(
         _media.value = MediaListing(items = sorted, total = total, scanned = scanned, loading = false)
     }
 
-    // ------------------------------------------------------------ miniaturas
+    // ------------------------------------------------------------ thumbnails
 
     fun cachedThumbnail(item: MediaItem): ImageBitmap? = thumbnails.inMemory(item.key)
 
@@ -361,15 +355,15 @@ class CameraSession(
     suspend fun supportsPartialDownload(): Boolean =
         withClient(reconnect = true) { it.supports(PtpOperation.GET_PARTIAL_OBJECT) }
 
-    /** Lê um bloco do arquivo; reconecta se a sessão tiver caído. */
+    /** Reads one chunk of the file; reconnects if the session dropped. */
     suspend fun readChunk(item: MediaItem, offset: Long, maxBytes: Int, sink: PtpDataReceiver): Int =
         withClient(reconnect = true) { c -> c.getPartialObject(resolveHandleLocked(c, item), offset, maxBytes, sink) }
 
-    /** Lê o arquivo inteiro numa só transação (câmeras sem GetPartialObject). */
+    /** Reads the whole file in a single transaction (cameras without GetPartialObject). */
     suspend fun readWhole(item: MediaItem, sink: PtpDataReceiver) =
         withClient(reconnect = true) { c -> c.getObject(resolveHandleLocked(c, item), sink) }
 
-    /** Após uma reconexão, confirma (ou reencontra) o handle do arquivo. Chamado com o mutex. */
+    /** After a reconnect, confirms (or finds again) the file's handle. Called with the mutex held. */
     private fun resolveHandleLocked(c: PtpIpClient, item: MediaItem): Int {
         if (item.generation == generation) return item.handle
         verifiedHandles[item.key]?.let { return it }
@@ -393,31 +387,11 @@ class CameraSession(
                 return h
             }
         }
-        throw FileNotFoundException("${item.filename} não está mais no cartão")
+        throw FileGoneException(item.filename)
     }
 
-    // ------------------------------------------------------------ mensagens
-
-    class CameraUnreachableException(val host: String, cause: Throwable) :
-        IOException("Sem resposta da câmera em $host:$PTPIP_PORT", cause)
-
     companion object {
+        /** Name the app announces to the camera in the PTP/IP handshake. */
         const val CLIENT_NAME = "DslrSync"
-
-        fun describe(e: Throwable): String = when (e) {
-            is WifiUnavailableException -> e.message ?: "Wi-Fi da câmera indisponível"
-            is CameraUnreachableException -> when (e.cause) {
-                is PtpIpInitException -> "A câmera recusou a conexão. Feche outros apps conectados a ela e tente de novo."
-                is SocketTimeoutException, is ConnectException, is NoRouteToHostException ->
-                    "A câmera não respondeu em ${e.host}. Confira se o Wi-Fi da câmera está ativo e se o celular está na rede dela."
-                else -> "Falha de comunicação com a câmera em ${e.host}: ${e.cause?.message ?: e.cause?.javaClass?.simpleName}"
-            }
-            is PtpIpInitException -> "A câmera recusou a conexão. Feche outros apps conectados a ela e tente de novo."
-            is FileNotFoundException -> e.message ?: "Arquivo não encontrado"
-            is PtpException -> e.message ?: "Erro do protocolo PTP"
-            is SocketTimeoutException -> "A câmera parou de responder (tempo esgotado)"
-            is IOException -> "Conexão com a câmera perdida" + (e.message?.let { ": $it" } ?: "")
-            else -> e.message ?: e.javaClass.simpleName
-        }
     }
 }

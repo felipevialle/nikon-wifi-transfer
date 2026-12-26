@@ -11,8 +11,8 @@ import com.dslrsync.app.settings.AppSettings
 import com.dslrsync.app.wifi.CameraWifi
 
 /**
- * Objetos de escopo da aplicação. Eles vivem enquanto o processo viver — e o serviço em
- * primeiro plano mantém o processo vivo durante os downloads, junto com a rede da câmera.
+ * Application-scoped objects. They live as long as the process does — and the foreground
+ * service keeps the process alive during downloads, together with the camera network request.
  */
 class AppGraph(context: Context) {
     val settings = AppSettings(context)

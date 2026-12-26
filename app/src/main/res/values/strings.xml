@@ -1,4 +1,113 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">DSLR Sync</string>
+    <string name="app_name" translatable="false">DSLR Transfer for Nikon</string>
+    <string name="downloads_folder" translatable="false">DSLR Transfer</string>
+
+    <!-- Language menu -->
+    <string name="language">Language</string>
+    <string name="language_system">System default</string>
+    <string name="language_en" translatable="false">English</string>
+    <string name="language_pt_br" translatable="false">Português (Brasil)</string>
+
+    <!-- Connect screen -->
+    <string name="connect_before_title">Before connecting</string>
+    <string name="connect_step1">1. On the camera: MENU → Setup (wrench) → Wi-Fi → Network connection → Enable.</string>
+    <string name="connect_step2">2. Tap “Connect to camera” and pick its network (e.g. Nikon_WU2_0090B5…) in the Android prompt.</string>
+    <string name="connect_step3">3. Pick photos and videos; downloads keep going with the screen locked or the app closed.</string>
+    <string name="ssid_prefix_label">Network name starts with</string>
+    <string name="wifi_password_label">Wi-Fi password (empty for an open network)</string>
+    <string name="connect_button">Connect to camera</string>
+    <string name="connect_current_wifi">I already joined the camera Wi-Fi</string>
+    <string name="connecting_wifi">Connecting to the camera Wi-Fi…</string>
+    <string name="connecting_camera">Opening a session with the camera…</string>
+    <string name="cancel">Cancel</string>
+    <string name="advanced_show">Advanced options</string>
+    <string name="advanced_hide">Hide advanced options</string>
+    <string name="camera_ip_label">Camera IP (empty = automatic)</string>
+    <string name="battery_title">Long downloads with the screen locked</string>
+    <string name="battery_text">Some phones (Samsung, Xiaomi, Motorola…) stop apps running in the background. Exempt %1$s from battery optimization so downloads are not interrupted.</string>
+    <string name="battery_button">Allow</string>
+
+    <!-- Gallery -->
+    <string name="camera_default_name">Camera</string>
+    <string name="gallery_reading">Reading card… %1$d/%2$d</string>
+    <plurals name="gallery_files">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
+    </plurals>
+    <string name="refresh">Refresh list</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="reconnect">Reconnect</string>
+    <string name="retry">Try again</string>
+    <string name="filter_all">All</string>
+    <string name="filter_jpeg" translatable="false">JPG</string>
+    <string name="filter_raw" translatable="false">RAW</string>
+    <string name="filter_video">Videos</string>
+    <string name="filter_count" translatable="false">%1$s (%2$d)</string>
+    <string name="hide_downloaded">Hide downloaded</string>
+    <string name="select_all">Select all</string>
+    <string name="select_not_downloaded">Only not downloaded</string>
+    <string name="no_files">No files</string>
+    <string name="no_date">No date</string>
+    <string name="day_header" translatable="false">%1$s · %2$d</string>
+    <string name="day_format">EEE, MMM d, yyyy</string>
+    <string name="select_day">Select day</string>
+    <string name="unselect_day">Unselect day</string>
+    <string name="video">Video</string>
+    <string name="raw_tag" translatable="false">RAW</string>
+    <string name="item_selected">Selected</string>
+    <string name="item_not_selected">Not selected</string>
+    <string name="already_downloaded">Already downloaded</string>
+    <plurals name="selection_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="clear">Clear</string>
+    <string name="download">Download</string>
+
+    <!-- Download panel and notifications -->
+    <string name="downloading_n_of">Downloading %1$d of %2$d</string>
+    <string name="bytes_of">%1$s of %2$s</string>
+    <string name="speed" translatable="false">%1$s/s</string>
+    <string name="preparing_download">Preparing download…</string>
+    <string name="download_keeps_running">You can lock the screen or use other apps: the download keeps going.</string>
+    <string name="retrying">Unstable connection — retrying (%1$d/%2$d)…</string>
+    <plurals name="downloads_done">
+        <item quantity="one">%d downloaded</item>
+        <item quantity="other">%d downloaded</item>
+    </plurals>
+    <plurals name="downloads_failed">
+        <item quantity="one">%d failed</item>
+        <item quantity="other">%d failed</item>
+    </plurals>
+    <plurals name="downloads_cancelled">
+        <item quantity="one">%d cancelled</item>
+        <item quantity="other">%d cancelled</item>
+    </plurals>
+    <string name="ok">OK</string>
+    <string name="task_error" translatable="false">%1$s: %2$s</string>
+    <string name="channel_progress">Downloads in progress</string>
+    <string name="channel_progress_desc">Progress of camera downloads</string>
+    <string name="channel_done">Finished downloads</string>
+    <string name="channel_done_desc">Notice when downloads finish</string>
+    <string name="notif_done_title">Download complete</string>
+    <string name="notif_cancelled_title">Download cancelled</string>
+    <string name="notif_finished_title">Download finished</string>
+    <plurals name="notif_saved">
+        <item quantity="one">%d file saved</item>
+        <item quantity="other">%d files saved</item>
+    </plurals>
+    <string name="notif_location">Photos in Pictures/%1$s and videos in Movies/%1$s.</string>
+
+    <!-- Errors -->
+    <string name="error_wifi_timeout">Timed out waiting for the camera Wi-Fi.</string>
+    <string name="error_wifi_not_found">Camera Wi-Fi not found, or the connection was declined.</string>
+    <string name="error_refused">The camera refused the connection. Close other apps connected to it and try again.</string>
+    <string name="error_unreachable">The camera did not respond at %1$s. Check that the camera Wi-Fi is on and that the phone is on its network.</string>
+    <string name="error_communication">Communication failure with the camera at %1$s: %2$s</string>
+    <string name="error_file_gone">%1$s is no longer on the card.</string>
+    <string name="error_protocol">Camera error: %1$s</string>
+    <string name="error_timeout">The camera stopped responding (timeout).</string>
+    <string name="error_connection_lost">Connection to the camera lost.</string>
+    <string name="error_storage">Could not save the file on the phone.</string>
 </resources>

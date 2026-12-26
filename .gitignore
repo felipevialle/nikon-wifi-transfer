@@ -12,12 +12,12 @@ captures/
 .cxx/
 .kotlin/
 
-# Configuração local (caminho do SDK) e chaves de assinatura
+# Local configuration (SDK path) and signing keys
 local.properties
 *.jks
 *.keystore
 keystore.properties
 
-# Sistema
+# OS files
 .DS_Store
 Thumbs.db

@@ -1,11 +1,13 @@
 package com.dslrsync.app.ui
 
 import android.app.Application
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.AndroidViewModel
+import com.dslrsync.app.R
 import com.dslrsync.app.camera.MediaItem
 import com.dslrsync.app.camera.MediaKind
 import com.dslrsync.app.graph
@@ -14,11 +16,11 @@ import com.dslrsync.app.wifi.WifiMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
-enum class MediaFilter(val label: String) {
-    ALL("Todos"),
-    JPEG("JPG"),
-    RAW("RAW"),
-    VIDEO("Vídeos");
+enum class MediaFilter(@StringRes val label: Int) {
+    ALL(R.string.filter_all),
+    JPEG(R.string.filter_jpeg),
+    RAW(R.string.filter_raw),
+    VIDEO(R.string.filter_video);
 
     fun matches(item: MediaItem): Boolean = when (this) {
         ALL -> true

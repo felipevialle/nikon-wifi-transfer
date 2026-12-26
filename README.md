@@ -1,57 +1,62 @@
-# DSLR Sync
+# DSLR Transfer for Nikon
 
-App Android de código aberto para baixar fotos e vídeos de câmeras DSLR pelo Wi-Fi da própria câmera.
-Feito e testado em protocolo para a **Nikon D5300**; deve funcionar com outras câmeras que falam PTP/IP
-(Nikon com Wi-Fi embutido ou adaptador WU-1a/WU-1b e, em princípio, outras marcas com PTP/IP).
+Open-source Android app that downloads photos and videos from a DSLR over the camera's own Wi-Fi.
+Built for and tested with a **Nikon D5300**. It should also work with other cameras that speak PTP/IP:
+Nikon bodies with built-in Wi-Fi or a WU-1a/WU-1b adapter and, in principle, other brands that use PTP/IP.
 
-> Nasceu como substituto do qDslrDashboard, que não recebe mais atualizações, focado em uma única tarefa:
-> escolher arquivos no cartão e trazê-los para o celular, sem precisar ficar com o app aberto.
+> It started as a replacement for qDslrDashboard, which no longer gets updates. It does one job:
+> pick files on the memory card and bring them to the phone, without keeping the app open.
 
-## O que ele faz
+## Features
 
-- **Conecta no Wi-Fi da câmera** pelo próprio app (diálogo do Android), sem perder os dados móveis.
-- **Mostra as miniaturas** de fotos (JPG e RAW/NEF) e vídeos (MOV), agrupadas por dia, com filtros.
-- **Seleção múltipla**: toque para marcar, "Selecionar dia", "Selecionar todos" ou "Só os não baixados".
-- **Download em segundo plano**: continua com a tela bloqueada, com o app fechado e enquanto você usa
-  outros apps. O progresso fica numa notificação com botão Cancelar.
-- **Retoma após quedas**: se o Wi-Fi oscilar, reconecta e continua o arquivo de onde parou.
-- Marca o que **já foi baixado** e salva na galeria: fotos em `Imagens/DslrSync`, vídeos em `Filmes/DslrSync`.
+- **Joins the camera Wi-Fi** from inside the app (Android system prompt), without losing mobile data.
+- **Shows thumbnails** of photos (JPG and RAW/NEF) and videos (MOV), grouped by day, with filters.
+- **Multi-select**: tap to mark items, tap the circle next to a date to select the whole day, or use
+  "Select all" / "Only not downloaded".
+- **Background downloads**: they keep going with the screen locked, with the app closed and while you use
+  other apps. Progress is shown in a notification with a Cancel button.
+- **Recovers from drops**: if the Wi-Fi flickers, the app reconnects and resumes the file where it stopped.
+- Marks what was **already downloaded** and saves to the gallery: photos in `Pictures/DSLR Transfer`,
+  videos in `Movies/DSLR Transfer`.
+- **English and Brazilian Portuguese**: switch with the translate icon in the top bar, or follow the
+  system language (on Android 13+ also under *Settings → Apps → DSLR Transfer for Nikon → Language*).
 
-## Requisitos
+## Requirements
 
-- Android 10 (API 29) ou mais novo.
-- Câmera com Wi-Fi PTP/IP (Nikon D5300, D3300 + WU-1a, D750, D7200, etc.).
+- Android 10 (API 29) or newer.
+- A camera with PTP/IP Wi-Fi (Nikon D5300, D3300 + WU-1a, D750, D7200, etc.).
 
-## Como usar
+## Usage
 
-1. Na câmera: **MENU → Configuração (ícone de chave) → Wi-Fi → Conexão de rede → Ativar**.
-2. Abra o DSLR Sync e toque em **Conectar à câmera**. O Android mostra as redes cujo nome começa com
-   `D5300`; escolha a da câmera (o prefixo pode ser alterado na tela inicial).
-   - Se a rede da câmera tiver senha, preencha o campo de senha.
-   - Alternativa: conecte pelo Wi-Fi do Android e toque em **Já conectei pelo Wi-Fi do Android**.
-3. Marque as fotos/vídeos e toque em **Baixar**. Pode bloquear a tela.
+1. On the camera: **MENU → Setup (wrench icon) → Wi-Fi → Network connection → Enable**.
+2. Open the app and tap **Connect to camera**. Android lists the networks whose name starts with
+   `Nikon_WU2` (on the D5300 it looks like `Nikon_WU2_0090B5…`); pick the camera's network.
+   The prefix can be changed on the home screen if your camera uses a different name.
+   - If the camera network has a password, fill in the password field.
+   - Alternative: join the network from the Android Wi-Fi settings and tap **I already joined the camera Wi-Fi**.
+3. Select photos/videos and tap **Download**. You can lock the screen.
 
-### Dicas para downloads longos
+### Tips for long downloads
 
-- Use a bateria da câmera carregada: o Wi-Fi consome bastante.
-- Na câmera, aumente o **Temporizador de desligamento automático** (Configuração → Temporizadores).
-- Em celulares que fecham apps em segundo plano (Samsung, Xiaomi, Motorola…), toque em **Liberar** no
-  cartão "Downloads longos com a tela bloqueada" para tirar o app da otimização de bateria.
-- Feche outros apps que estejam conectados à câmera (WMU, SnapBridge, qDslrDashboard): a câmera aceita
-  um cliente por vez.
+- Start with a charged camera battery: Wi-Fi drains it quickly.
+- On the camera, raise the **Auto off timers** (Setup → Auto off timers).
+- On phones that kill background apps (Samsung, Xiaomi, Motorola…), tap **Allow** on the
+  "Long downloads with the screen locked" card to exempt the app from battery optimization.
+- Close other apps connected to the camera (WMU, SnapBridge, qDslrDashboard): the camera accepts
+  one client at a time.
 
-## Instalação
+## Installation
 
-### Baixar o APK (mais fácil)
+### Download the APK (easiest)
 
-1. No celular, abra a página de [Releases](https://github.com/felipevialle/nikon-wifi-transfer/releases/latest)
-   e baixe o arquivo `.apk`.
-2. Toque no arquivo baixado e permita a instalação de "fontes desconhecidas" quando o Android pedir.
+1. On the phone, open the [Releases](https://github.com/felipevialle/nikon-wifi-transfer/releases/latest)
+   page and download the `.apk` file.
+2. Tap the downloaded file and allow installing from unknown sources when Android asks.
 
-O app não está na Play Store. Os APKs das releases são assinados sempre com a mesma chave, então as
-próximas versões instalam por cima da anterior.
+The app is not on the Play Store. Release APKs are always signed with the same key, so new versions
+install over the previous one.
 
-### Compilar a partir do código
+### Build from source
 
 ```bash
 git clone https://github.com/felipevialle/nikon-wifi-transfer.git
@@ -59,102 +64,110 @@ git clone https://github.com/felipevialle/nikon-wifi-transfer.git
 
 #### Android Studio
 
-Abra a pasta do projeto no Android Studio (versão recente), espere o Gradle sincronizar e use **Run**.
+Open the project folder in a recent Android Studio, wait for the Gradle sync and press **Run**.
 
-#### Linha de comando
+#### Command line
 
-Requer JDK 17+ e o Android SDK (com `ANDROID_HOME` definido ou um `local.properties` com `sdk.dir=...`).
+Requires JDK 17+ and the Android SDK (with `ANDROID_HOME` set, or a `local.properties` with `sdk.dir=...`).
 
 ```bash
 ./gradlew :app:assembleDebug
 ```
 
-O APK fica em `app/build/outputs/apk/debug/app-debug.apk`. Para instalar com o celular no USB (depuração ativada):
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. To install it on a phone connected
+over USB (with USB debugging on):
 
 ```bash
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-#### APK de release assinado
+#### Signed release APK
 
-O build de release lê a chave de assinatura de um `keystore.properties` na raiz do projeto (fora do git):
+The release build reads the signing key from a `keystore.properties` file in the project root (ignored by git):
 
 ```properties
-storeFile=/caminho/para/release.jks
+storeFile=/path/to/release.jks
 storePassword=...
 keyAlias=release
 keyPassword=...
 ```
 
-ou das variáveis de ambiente `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` e
-`RELEASE_KEY_PASSWORD`. Sem elas, `./gradlew :app:assembleRelease` gera um APK sem assinatura.
+or from the environment variables `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and
+`RELEASE_KEY_PASSWORD`. Without them, `./gradlew :app:assembleRelease` produces an unsigned APK.
 
-### Testes
+### Tests
 
 ```bash
 ./gradlew :ptpip:test :app:testDebugUnitTest
 ```
 
-Os testes do protocolo usam uma câmera PTP/IP simulada (`FakePtpIpCamera`) que reproduz o handshake,
-a sessão, a listagem, as miniaturas e o download em blocos.
+The protocol tests run against a simulated PTP/IP camera (`FakePtpIpCamera`) that reproduces the handshake,
+the session, object listing, thumbnails and chunked downloads.
 
-## Como funciona
+## How it works
 
-A câmera cria um ponto de acesso Wi-Fi e expõe o protocolo **PTP/IP** (CIPA DC-005) na porta TCP 15740
-do endereço `192.168.1.1` (o app detecta o IP automaticamente pelo DHCP da rede).
-
-```
-celular ──Wi-Fi──▶ câmera (192.168.1.1:15740)
-   canal de comando: OpenSession, GetObjectHandles, GetObjectInfo, GetThumb, GetPartialObject
-   canal de eventos: eventos da câmera e "probes" de keep-alive
-```
-
-- **Rede sem internet**: o app registra um `NetworkRequest` para o Wi-Fi da câmera e abre os sockets com
-  `Network.socketFactory`. Assim o Android não troca para os dados móveis nem derruba a conexão por
-  "falta de internet".
-- **Segundo plano**: os downloads rodam num *foreground service* do tipo `connectedDevice`, com wake lock
-  parcial e Wi-Fi lock. O serviço mantém o processo vivo e, com ele, o pedido de rede da câmera.
-- **Download em blocos de 1 MB** (`GetPartialObject`): permite progresso, retomada após quedas e intercalar
-  pedidos de miniatura com o download. Se a câmera não suportar, usa `GetObject` (arquivo inteiro).
-- **Galeria**: grava via `MediaStore` (sem permissão de armazenamento), com o arquivo pendente até terminar.
-
-### Estrutura
+The camera creates a Wi-Fi access point and exposes the **PTP/IP** protocol (CIPA DC-005) on TCP port 15740
+at `192.168.1.1` (the app detects the address from the network's DHCP server).
 
 ```
-ptpip/   Biblioteca Kotlin pura (sem Android) do protocolo PTP/IP + testes com câmera simulada
-app/     App Android (Jetpack Compose)
-  wifi/      Conexão ao Wi-Fi da câmera (WifiNetworkSpecifier / rede atual)
-  camera/    Sessão com a câmera, listagem, miniaturas e cache
-  download/  Fila, serviço em primeiro plano, notificações e gravação na galeria
-  ui/        Telas de conexão e galeria
+phone ──Wi-Fi──▶ camera (192.168.1.1:15740)
+   command channel: OpenSession, GetObjectHandles, GetObjectInfo, GetThumb, GetPartialObject
+   event channel:   camera events and keep-alive probes
 ```
 
-## Solução de problemas
+- **Network without internet**: the app registers a `NetworkRequest` for the camera Wi-Fi and opens its
+  sockets through `Network.socketFactory`. Android then neither falls back to mobile data nor drops the
+  connection for "no internet".
+- **Background work**: downloads run in a foreground service of type `connectedDevice`, holding a partial
+  wake lock and a Wi-Fi lock. The service keeps the process alive and, with it, the camera network request.
+- **1 MB chunks** (`GetPartialObject`): progress reporting, resuming after drops, and thumbnail requests
+  interleaved with the download. If the camera does not support it, the app falls back to `GetObject`
+  (whole file).
+- **Gallery**: files are written through `MediaStore` (no storage permission needed) and stay pending until
+  complete.
+- **Languages**: per-app language via AppCompat (`AppCompatDelegate.setApplicationLocales`); the choice is
+  stored by the system on Android 13+ and by AppCompat on older versions.
 
-| Sintoma | O que verificar |
+### Project layout
+
+```
+ptpip/   Pure Kotlin (no Android) PTP/IP library + tests with a simulated camera
+app/     Android app (Jetpack Compose)
+  wifi/      Joining the camera Wi-Fi (WifiNetworkSpecifier / current network)
+  camera/    Camera session, listing, thumbnails and cache
+  download/  Queue, foreground service, notifications and gallery writer
+  ui/        Connect and gallery screens, language menu
+```
+
+Translations live in `app/src/main/res/values/strings.xml` (English, default) and
+`app/src/main/res/values-pt-rBR/strings.xml`. To add a language, add a `values-xx` folder, list it in
+`res/xml/locales_config.xml`, `localeFilters` in `app/build.gradle.kts` and the menu in `ui/LanguageMenu.kt`.
+
+## Troubleshooting
+
+| Symptom | What to check |
 |---|---|
-| "Wi-Fi da câmera não encontrado" | Wi-Fi da câmera ativado? O nome da rede começa com o prefixo configurado? Em alguns aparelhos a busca de redes exige a localização ligada. |
-| "A câmera não respondeu em 192.168.1.1" | O celular está na rede da câmera? Tente informar o IP em *Opções avançadas*. |
-| "A câmera recusou a conexão" | Outro app conectado à câmera. Feche-o, desligue e religue o Wi-Fi da câmera. |
-| Download para com a tela bloqueada | Libere o app da otimização de bateria; aumente o desligamento automático da câmera. |
+| "Camera Wi-Fi not found" | Is the camera Wi-Fi on? Does the network name start with the configured prefix? Some phones need Location turned on to scan for networks. |
+| "The camera did not respond at 192.168.1.1" | Is the phone on the camera network? Try entering the IP under *Advanced options*. |
+| "The camera refused the connection" | Another app is connected to the camera. Close it, then turn the camera Wi-Fi off and on. |
+| Download stops with the screen locked | Exempt the app from battery optimization; raise the camera's auto off timer. |
 
-Para depurar o protocolo a partir de um computador conectado ao Wi-Fi da câmera, o
-[gphoto2](http://www.gphoto.org/) ajuda a confirmar que a câmera responde:
-`gphoto2 --port ptpip:192.168.1.1 --list-files`.
+To debug the protocol from a computer joined to the camera Wi-Fi, [gphoto2](http://www.gphoto.org/)
+helps confirm that the camera answers: `gphoto2 --port ptpip:192.168.1.1 --list-files`.
 
-## Limitações conhecidas
+## Known limitations
 
-- Testado contra o simulador de PTP/IP; a validação com a câmera real é feita pelos usuários (relatos são bem-vindos nas *issues*).
-- Se o sistema encerrar o processo à força, a fila em andamento é perdida (os arquivos já concluídos ficam salvos).
-- Arquivos com mais de 4 GB não são suportados (limite do `GetPartialObject` de 32 bits; a D5300 grava até 4 GB por vídeo).
+- Tested on a real Nikon D5300 only. Reports for other cameras are welcome in the issues.
+- If the system force-stops the process, the queue in progress is lost (files already finished stay saved).
+- Files over 4 GB are not supported (32-bit `GetPartialObject` limit; the D5300 records at most 4 GB per video).
 
-## Contribuindo
+## Contributing
 
-Issues e pull requests são bem-vindos. Ao relatar um problema, informe o modelo da câmera, a versão do
-Android e a mensagem exibida pelo app.
+Issues and pull requests are welcome. When reporting a problem, include the camera model, the Android
+version and the message shown by the app.
 
-## Licença
+## License
 
-Distribuído sob a licença MIT. Veja [LICENSE](LICENSE).
+Released under the MIT License. See [LICENSE](LICENSE).
 
-Nikon e D5300 são marcas da Nikon Corporation. Este projeto não é afiliado à Nikon.
+Nikon and D5300 are trademarks of Nikon Corporation. This project is not affiliated with or endorsed by Nikon.

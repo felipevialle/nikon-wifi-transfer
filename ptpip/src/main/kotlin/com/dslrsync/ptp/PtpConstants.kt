@@ -1,12 +1,12 @@
 package com.dslrsync.ptp
 
-/** Porta TCP padrão do PTP/IP (CIPA DC-005). */
+/** Standard PTP/IP TCP port (CIPA DC-005). */
 const val PTPIP_PORT = 15740
 
-/** Versão de protocolo PTP/IP 1.0 (minor 0 nos 16 bits baixos, major 1 nos altos). */
+/** PTP/IP protocol version 1.0 (minor 0 in the low 16 bits, major 1 in the high 16 bits). */
 internal const val PTPIP_PROTOCOL_VERSION = 0x00010000
 
-/** Tipos de pacote PTP/IP. */
+/** PTP/IP packet types. */
 object PtpIpPacketType {
     const val INIT_COMMAND_REQUEST = 1
     const val INIT_COMMAND_ACK = 2
@@ -24,7 +24,7 @@ object PtpIpPacketType {
     const val PROBE_RESPONSE = 14
 }
 
-/** Códigos de operação PTP usados pelo app. */
+/** PTP operation codes used by the app. */
 object PtpOperation {
     const val GET_DEVICE_INFO = 0x1001
     const val OPEN_SESSION = 0x1002
@@ -38,11 +38,11 @@ object PtpOperation {
     const val GET_THUMB = 0x100A
     const val GET_PARTIAL_OBJECT = 0x101B
 
-    /** Nikon: miniatura maior (preview ~ 640px), nem todos os modelos suportam. */
+    /** Nikon: larger thumbnail (~640px preview); not every model supports it. */
     const val NIKON_GET_LARGE_THUMB = 0x90C4
 }
 
-/** Códigos de resposta PTP. */
+/** PTP response codes. */
 object PtpResponseCode {
     const val OK = 0x2001
     const val GENERAL_ERROR = 0x2002
@@ -80,7 +80,7 @@ object PtpResponseCode {
     }
 }
 
-/** Formatos de objeto PTP relevantes. */
+/** Relevant PTP object formats. */
 object PtpObjectFormat {
     const val UNDEFINED = 0x3000
     const val ASSOCIATION = 0x3001
@@ -93,5 +93,5 @@ object PtpObjectFormat {
     const val TIFF = 0x380D
 }
 
-/** Valor "todas as mídias" para StorageID. */
+/** "All storages" value for StorageID. */
 const val PTP_ALL_STORAGES: Int = -1 // 0xFFFFFFFF

@@ -13,23 +13,28 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.dslrsync.app.R
 import com.dslrsync.app.formatBytes
+import com.dslrsync.app.localized
 import com.dslrsync.app.ui.MainActivity
 
+/** Progress and completion notifications of the download service, in the in-app language. */
 class DownloadNotifications(private val context: Context) {
     private val manager = NotificationManagerCompat.from(context)
 
     init {
+        val res = context.localized()
         val nm = context.getSystemService(NotificationManager::class.java)
+        // Re-creating a channel with the same id only updates its name/description (language).
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_PROGRESS, "Downloads em andamento", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Progresso dos downloads da câmera"
+            NotificationChannel(CHANNEL_PROGRESS, res.getString(R.string.channel_progress), NotificationManager.IMPORTANCE_LOW).apply {
+                description = res.getString(R.string.channel_progress_desc)
                 setShowBadge(false)
             },
         )
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_DONE, "Downloads concluídos", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Aviso quando os downloads terminam"
+            NotificationChannel(CHANNEL_DONE, res.getString(R.string.channel_done), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = res.getString(R.string.channel_done_desc)
             },
         )
     }
@@ -51,56 +56,59 @@ class DownloadNotifications(private val context: Context) {
     }
 
     fun progress(state: DownloadState): Notification {
+        val res = context.localized()
         val current = state.current
         val title = if (current != null) {
-            "Baixando ${state.finished + state.failed + 1} de ${state.total}"
+            res.getString(R.string.downloading_n_of, state.finished + state.failed + 1, state.total)
         } else {
-            "Preparando download…"
+            res.getString(R.string.preparing_download)
         }
-        val text = buildString {
-            if (current != null) append(current.item.filename)
-            if (state.bytesPerSecond > 0) append(" • ${formatBytes(state.bytesPerSecond)}/s")
-            state.notice?.let { append(" • $it") }
-        }
+        val text = listOfNotNull(
+            current?.item?.filename,
+            state.bytesPerSecond.takeIf { it > 0 }?.let { res.getString(R.string.speed, formatBytes(it)) },
+            state.notice?.let { res.getString(R.string.retrying, it.attempt, it.max) },
+        ).joinToString(" • ")
         return NotificationCompat.Builder(context, CHANNEL_PROGRESS)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle(title)
             .setContentText(text)
-            .setSubText("${formatBytes(state.bytesDone)} de ${formatBytes(state.bytesTotal)}")
+            .setSubText(res.getString(R.string.bytes_of, formatBytes(state.bytesDone), formatBytes(state.bytesTotal)))
             .setProgress(1000, (state.fraction * 1000).toInt(), current == null)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setContentIntent(openApp)
-            .addAction(0, "Cancelar", cancel)
+            .addAction(0, res.getString(R.string.cancel), cancel)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }
 
-    @SuppressLint("MissingPermission") // verificado em canNotify()
+    @SuppressLint("MissingPermission") // checked in canNotify()
     fun updateProgress(state: DownloadState) {
         if (canNotify()) manager.notify(PROGRESS_ID, progress(state))
     }
 
-    @SuppressLint("MissingPermission") // verificado em canNotify()
+    @SuppressLint("MissingPermission") // checked in canNotify()
     fun showFinished(state: DownloadState) {
         if (!canNotify() || state.total == 0) return
+        val res = context.localized()
         val title = when {
-            state.failed == 0 && state.cancelled == 0 -> "Download concluído"
-            state.finished == 0 && state.failed == 0 -> "Download cancelado"
-            else -> "Download finalizado"
+            state.failed == 0 && state.cancelled == 0 -> res.getString(R.string.notif_done_title)
+            state.finished == 0 && state.failed == 0 -> res.getString(R.string.notif_cancelled_title)
+            else -> res.getString(R.string.notif_finished_title)
         }
         val text = buildList {
-            add("${state.finished} ${if (state.finished == 1) "arquivo salvo" else "arquivos salvos"}")
-            if (state.failed > 0) add("${state.failed} com erro")
-            if (state.cancelled > 0) add("${state.cancelled} cancelado(s)")
+            add(res.resources.getQuantityString(R.plurals.notif_saved, state.finished, state.finished))
+            if (state.failed > 0) add(res.resources.getQuantityString(R.plurals.downloads_failed, state.failed, state.failed))
+            if (state.cancelled > 0) add(res.resources.getQuantityString(R.plurals.downloads_cancelled, state.cancelled, state.cancelled))
         }.joinToString(" • ")
+        val location = res.getString(R.string.notif_location, res.getString(R.string.downloads_folder))
         val n = NotificationCompat.Builder(context, CHANNEL_DONE)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle(title)
             .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText("$text\nFotos em Imagens/DslrSync e vídeos em Filmes/DslrSync."))
+            .setStyle(NotificationCompat.BigTextStyle().bigText("$text\n$location"))
             .setAutoCancel(true)
             .setContentIntent(openApp)
             .build()

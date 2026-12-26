@@ -2,7 +2,7 @@ package com.dslrsync.ptp
 
 import java.io.ByteArrayOutputStream
 
-/** Escritor little-endian para montar pacotes e datasets PTP. */
+/** Little-endian writer used to build PTP packets and datasets. */
 class PtpWriter(initialCapacity: Int = 64) {
     private val out = ByteArrayOutputStream(initialCapacity)
 
@@ -29,13 +29,13 @@ class PtpWriter(initialCapacity: Int = 64) {
 
     fun bytes(b: ByteArray) = apply { out.write(b) }
 
-    /** String UTF-16LE terminada em zero (usada no nome do Init Command Request). */
+    /** Zero-terminated UTF-16LE string (used for the name in Init Command Request). */
     fun utf16z(s: String) = apply {
         for (c in s) u16(c.code)
         u16(0)
     }
 
-    /** String no formato PTP: contagem de caracteres (u8, incluindo terminador) + UTF-16LE. */
+    /** PTP string: character count (u8, including the terminator) + UTF-16LE. */
     fun ptpString(s: String) = apply {
         if (s.isEmpty()) {
             u8(0)
@@ -62,13 +62,13 @@ class PtpWriter(initialCapacity: Int = 64) {
     fun toByteArray(): ByteArray = out.toByteArray()
 }
 
-/** Leitor little-endian para datasets PTP recebidos da câmera. */
+/** Little-endian reader for PTP datasets received from the camera. */
 class PtpReader(private val data: ByteArray, private var pos: Int = 0, private val end: Int = data.size) {
 
     val remaining: Int get() = end - pos
 
     private fun need(n: Int) {
-        if (pos + n > end) throw PtpProtocolException("Dataset truncado: precisa de $n bytes na posição $pos, tamanho $end")
+        if (pos + n > end) throw PtpProtocolException("Truncated dataset: need $n bytes at position $pos, size $end")
     }
 
     fun u8(): Int {
@@ -125,7 +125,7 @@ class PtpReader(private val data: ByteArray, private var pos: Int = 0, private v
         return sb.toString()
     }
 
-    /** String UTF-16LE terminada em zero. */
+    /** Zero-terminated UTF-16LE string. */
     fun utf16z(): String {
         val sb = StringBuilder()
         while (remaining >= 2) {
@@ -138,13 +138,13 @@ class PtpReader(private val data: ByteArray, private var pos: Int = 0, private v
 
     fun u16Array(): List<Int> {
         val n = u32()
-        if (n < 0 || n.toLong() * 2 > remaining) throw PtpProtocolException("Array u16 inválido ($n elementos)")
+        if (n < 0 || n.toLong() * 2 > remaining) throw PtpProtocolException("Invalid u16 array ($n elements)")
         return List(n) { u16() }
     }
 
     fun u32Array(): IntArray {
         val n = u32()
-        if (n < 0 || n.toLong() * 4 > remaining) throw PtpProtocolException("Array u32 inválido ($n elementos)")
+        if (n < 0 || n.toLong() * 4 > remaining) throw PtpProtocolException("Invalid u32 array ($n elements)")
         return IntArray(n) { u32() }
     }
 }

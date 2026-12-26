@@ -9,9 +9,9 @@ import java.time.format.DateTimeFormatter
 
 enum class MediaKind { JPEG, RAW, VIDEO, OTHER }
 
-/** Um arquivo do cartão da câmera. */
+/** A file on the camera's memory card. */
 data class MediaItem(
-    /** Handle PTP; válido para a sessão em que foi listado ([generation]). */
+    /** PTP handle; valid for the session it was listed in ([generation]). */
     val handle: Int,
     val generation: Int,
     val filename: String,
@@ -21,7 +21,7 @@ data class MediaItem(
     val captureTime: LocalDateTime?,
     val hasThumb: Boolean,
 ) {
-    /** Identidade estável entre sessões (o handle pode mudar após reconectar). */
+    /** Identity that is stable across sessions (the handle may change after reconnecting). */
     val key: String get() = "$filename|$size|$captureDate"
 
     val day: LocalDate? get() = captureTime?.toLocalDate()
@@ -70,7 +70,7 @@ data class MediaItem(
             }
         }
 
-        /** "YYYYMMDDThhmmss" com sufixos opcionais (".s", "Z", "+hhmm"). */
+        /** "YYYYMMDDThhmmss" with optional suffixes (".s", "Z", "+hhmm"). */
         fun parseDate(value: String): LocalDateTime? =
             if (value.length < 15) null else runCatching { LocalDateTime.parse(value.substring(0, 15), DATE_FORMAT) }.getOrNull()
     }

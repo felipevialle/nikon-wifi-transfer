@@ -4,26 +4,30 @@ import android.content.Context
 import androidx.core.content.edit
 import com.dslrsync.ptp.PtpIpClient
 
-/** Preferências simples guardadas em SharedPreferences. */
+/** Simple preferences stored in SharedPreferences. */
 class AppSettings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    /** Início do SSID da câmera (a D5300 anuncia "D5300_xxxxxxx"). */
+    /** Start of the camera SSID (the D5300 broadcasts "Nikon_WU2_xxxxxxxxxxxx"). */
     var ssidPrefix: String
-        get() = prefs.getString(KEY_SSID_PREFIX, DEFAULT_SSID_PREFIX) ?: DEFAULT_SSID_PREFIX
+        get() {
+            val stored = prefs.getString(KEY_SSID_PREFIX, null)
+            // v0.1.0 shipped with a wrong default; replace it if the user never changed it.
+            return if (stored == null || stored == LEGACY_DEFAULT_SSID_PREFIX) DEFAULT_SSID_PREFIX else stored
+        }
         set(value) = prefs.edit { putString(KEY_SSID_PREFIX, value.trim()) }
 
-    /** Senha WPA2 (vazia para rede aberta, o padrão da D5300). */
+    /** WPA2 passphrase (empty for an open network, the camera default). */
     var wifiPassword: String
         get() = prefs.getString(KEY_PASSWORD, "") ?: ""
         set(value) = prefs.edit { putString(KEY_PASSWORD, value) }
 
-    /** IP manual da câmera; vazio = detectar automaticamente. */
+    /** Manual camera IP; empty = detect automatically. */
     var cameraIp: String
         get() = prefs.getString(KEY_CAMERA_IP, "") ?: ""
         set(value) = prefs.edit { putString(KEY_CAMERA_IP, value.trim()) }
 
-    /** GUID fixo do app no PTP/IP, para a câmera ver sempre o mesmo cliente. */
+    /** Fixed PTP/IP GUID of the app, so the camera always sees the same client. */
     val clientGuid: ByteArray by lazy {
         val stored = prefs.getString(KEY_GUID, null)
         if (stored != null && stored.length == 32) {
@@ -36,7 +40,8 @@ class AppSettings(context: Context) {
     }
 
     companion object {
-        const val DEFAULT_SSID_PREFIX = "D5300"
+        const val DEFAULT_SSID_PREFIX = "Nikon_WU2"
+        private const val LEGACY_DEFAULT_SSID_PREFIX = "D5300"
         private const val KEY_SSID_PREFIX = "ssid_prefix"
         private const val KEY_PASSWORD = "wifi_password"
         private const val KEY_CAMERA_IP = "camera_ip"

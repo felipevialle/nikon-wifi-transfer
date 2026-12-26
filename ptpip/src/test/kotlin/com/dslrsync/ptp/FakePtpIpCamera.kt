@@ -9,8 +9,8 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 /**
- * Câmera PTP/IP simulada para testes: implementa o handshake, sessão, listagem, miniaturas e
- * download (inteiro e parcial), quebrando os dados em vários pacotes Data como uma câmera real.
+ * Simulated PTP/IP camera for tests: implements the handshake, session, listing, thumbnails and
+ * downloads (whole and partial), splitting data into several Data packets like a real camera.
  */
 class FakePtpIpCamera(
     private val objects: Map<Int, FakeObject>,
@@ -56,7 +56,7 @@ class FakePtpIpCamera(
         check(PtpReader(ev.readPayload(eh)).u32() == 7)
         ev.send(PtpIpPacketType.INIT_EVENT_ACK)
 
-        // Envia um probe e um evento no canal de eventos; conta as respostas.
+        // Sends a probe and an event on the event channel; counts the replies.
         thread(isDaemon = true, name = "fake-camera-events") {
             runCatching {
                 ev.send(PtpIpPacketType.PROBE_REQUEST)
@@ -77,7 +77,7 @@ class FakePtpIpCamera(
                 probeResponses.incrementAndGet()
                 continue
             }
-            check(rh.type == PtpIpPacketType.OPERATION_REQUEST) { "tipo inesperado ${rh.type}" }
+            check(rh.type == PtpIpPacketType.OPERATION_REQUEST) { "unexpected type ${rh.type}" }
             val r = PtpReader(payload)
             check(r.u32() == 1)
             val op = r.u16()
@@ -88,7 +88,7 @@ class FakePtpIpCamera(
                 transactionIds += tid
             }
 
-            // Um probe no meio de uma transação no canal de comando.
+            // A probe in the middle of a transaction on the command channel.
             if (!sentCommandProbe && op == PtpOperation.GET_STORAGE_IDS) {
                 sentCommandProbe = true
                 cmd.send(PtpIpPacketType.PROBE_REQUEST)

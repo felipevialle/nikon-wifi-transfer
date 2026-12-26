@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "DslrSync"
+rootProject.name = "nikon-wifi-transfer"
 include(":app", ":ptpip")

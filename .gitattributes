@@ -1,4 +1,4 @@
-# Scripts do Gradle: finais de linha corretos em cada sistema
+# Gradle scripts: correct line endings on each OS
 gradlew text eol=lf
 *.bat text eol=crlf
 *.jar binary

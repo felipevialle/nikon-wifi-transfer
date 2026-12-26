@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
+import com.dslrsync.app.R
 import com.dslrsync.app.camera.MediaItem
 import com.dslrsync.app.camera.MediaKind
 import java.io.FileOutputStream
@@ -13,18 +14,22 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 
+/** Writing to the phone's storage failed (not a camera/network problem, so no retry). */
+class StorageException(cause: Throwable) : RuntimeException(cause.message, cause)
+
 /**
- * Grava os arquivos na galeria via MediaStore (sem permissão de armazenamento):
- * fotos em Pictures/DslrSync, vídeos em Movies/DslrSync, outros em Download/DslrSync.
- * O item fica "pendente" (invisível para outros apps) até o download terminar.
+ * Saves files to the gallery through MediaStore (no storage permission needed): photos in
+ * Pictures/<folder>, videos in Movies/<folder>, anything else in Download/<folder>. The entry stays
+ * "pending" (invisible to other apps) until the download finishes.
  */
 class MediaStoreWriter(context: Context) {
     private val resolver = context.contentResolver
+    private val folder = context.getString(R.string.downloads_folder)
 
     class Target(val uri: Uri, private val pfd: ParcelFileDescriptor) : AutoCloseable {
         private val channel: FileChannel = FileOutputStream(pfd.fileDescriptor).channel
 
-        /** Posiciona a escrita (para retomar após uma falha no meio de um bloco). */
+        /** Moves the write position (to resume after a failure in the middle of a chunk). */
         fun seek(position: Long) {
             channel.position(position)
         }
@@ -46,12 +51,16 @@ class MediaStoreWriter(context: Context) {
     }
 
     fun create(item: MediaItem): Target {
-        val uri = insert(item) ?: throw IOException("Não foi possível criar ${item.filename} na galeria")
+        val uri = try {
+            insert(item)
+        } catch (e: Exception) {
+            throw StorageException(e)
+        } ?: throw StorageException(IOException("Could not create ${item.filename} in MediaStore"))
         val pfd = try {
-            resolver.openFileDescriptor(uri, "rw") ?: throw IOException("Sem acesso a ${item.filename}")
+            resolver.openFileDescriptor(uri, "rw") ?: throw IOException("No access to ${item.filename}")
         } catch (e: Exception) {
             delete(uri)
-            throw e
+            throw StorageException(e)
         }
         return Target(uri, pfd)
     }
@@ -68,22 +77,22 @@ class MediaStoreWriter(context: Context) {
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, item.filename)
             put(MediaStore.MediaColumns.MIME_TYPE, item.mimeType)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, "$dir/$FOLDER")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "$dir/$folder")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
             if (item.kind != MediaKind.OTHER) item.captureMillis?.let { put(MediaStore.MediaColumns.DATE_TAKEN, it) }
         }
         return try {
             resolver.insert(collection, values)
         } catch (e: IllegalArgumentException) {
-            // Alguns aparelhos não aceitam RAW na coleção de imagens: usa Downloads.
+            // Some devices reject RAW files in the images collection: fall back to Downloads.
             if (item.kind == MediaKind.OTHER) throw e
             values.remove(MediaStore.MediaColumns.DATE_TAKEN)
-            values.put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/$FOLDER")
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/$folder")
             resolver.insert(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)
         }
     }
 
-    /** Torna o arquivo visível na galeria. */
+    /** Makes the file visible in the gallery. */
     fun publish(uri: Uri) {
         val values = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
         resolver.update(uri, values, null, null)
@@ -91,9 +100,5 @@ class MediaStoreWriter(context: Context) {
 
     fun delete(uri: Uri) {
         runCatching { resolver.delete(uri, null, null) }
-    }
-
-    companion object {
-        const val FOLDER = "DslrSync"
     }
 }

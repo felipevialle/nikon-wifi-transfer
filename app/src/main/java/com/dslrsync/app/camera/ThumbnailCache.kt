@@ -10,8 +10,8 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * Miniaturas em memória (LRU por bytes) e em disco (cacheDir), indexadas pela chave estável
- * do arquivo. Assim, reconectar à câmera não exige baixar as miniaturas de novo.
+ * Thumbnails in memory (LRU by bytes) and on disk (cacheDir), keyed by the file's stable key,
+ * so reconnecting to the camera does not download the thumbnails again.
  */
 class ThumbnailCache(context: Context) {
     private val dir = File(context.cacheDir, "thumbs").apply { mkdirs() }
@@ -22,14 +22,14 @@ class ThumbnailCache(context: Context) {
 
     fun inMemory(key: String): ImageBitmap? = memory.get(key)
 
-    /** Busca no disco (chamar fora da main thread). */
+    /** Looks up the disk cache (call off the main thread). */
     fun fromDisk(key: String): ImageBitmap? {
         val f = fileFor(key)
         if (!f.exists()) return null
         return decode(f.readBytes())?.also { memory.put(key, it) }
     }
 
-    /** Guarda o JPEG recebido da câmera e devolve a imagem decodificada. */
+    /** Stores the JPEG received from the camera and returns the decoded image. */
     fun store(key: String, jpeg: ByteArray): ImageBitmap? {
         val image = decode(jpeg) ?: return null
         runCatching { fileFor(key).writeBytes(jpeg) }

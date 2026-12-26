@@ -7,8 +7,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 
 /**
- * Lembra quais arquivos da câmera já foram baixados (chave = nome|tamanho|data), para marcar
- * as miniaturas e permitir "selecionar só os novos".
+ * Remembers which camera files were already downloaded (key = name|size|date), to badge the
+ * thumbnails and support "select only not downloaded".
  */
 class DownloadedRegistry(context: Context) {
     private val file = File(context.filesDir, "downloaded.txt")

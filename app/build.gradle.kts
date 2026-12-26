@@ -5,9 +5,9 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// Assinatura do release: keystore.properties na raiz (fora do git) ou variáveis de ambiente
-// RELEASE_STORE_FILE, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS e RELEASE_KEY_PASSWORD.
-// Sem nenhum dos dois, o APK de release sai sem assinatura.
+// Release signing: keystore.properties in the project root (kept out of git) or the environment
+// variables RELEASE_STORE_FILE, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS and RELEASE_KEY_PASSWORD.
+// Without either, the release APK is built unsigned.
 val signingProps = Properties().apply {
     val file = rootProject.file("keystore.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -61,12 +61,25 @@ android {
     buildFeatures {
         compose = true
     }
+
+    androidResources {
+        // Only ship the languages the app is translated to (drops library translations).
+        localeFilters += listOf("en", "pt-rBR")
+    }
+
+    bundle {
+        // The language is switched inside the app, so every translation must ship with it.
+        language {
+            enableSplit = false
+        }
+    }
 }
 
 dependencies {
     implementation(project(":ptpip"))
 
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.appcompat)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

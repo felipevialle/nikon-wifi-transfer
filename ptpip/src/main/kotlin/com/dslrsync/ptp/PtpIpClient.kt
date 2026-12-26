@@ -12,14 +12,14 @@ import javax.net.SocketFactory
 import kotlin.concurrent.withLock
 
 /**
- * Cliente PTP/IP (CIPA DC-005) para câmeras com Wi-Fi embutido, como a Nikon D5300.
+ * PTP/IP (CIPA DC-005) client for cameras with built-in Wi-Fi, such as the Nikon D5300.
  *
- * As chamadas são bloqueantes: use a partir de uma thread de I/O. Transações são serializadas
- * internamente (o PTP só processa uma operação por vez), com trava justa para que leituras de
- * miniaturas possam se intercalar com os blocos de um download.
+ * Calls are blocking: use it from an I/O thread. Transactions are serialized internally (PTP
+ * handles one operation at a time) with a fair lock, so thumbnail reads can interleave with the
+ * chunks of a download.
  *
- * @param socketFactory no Android, passe `Network.socketFactory` da rede Wi-Fi da câmera para
- * que o tráfego não seja roteado pelos dados móveis (a rede da câmera não tem internet).
+ * @param socketFactory on Android, pass `Network.socketFactory` of the camera Wi-Fi network so
+ * traffic is not routed over mobile data (the camera network has no internet access).
  */
 class PtpIpClient(
     private val host: String,
@@ -35,12 +35,12 @@ class PtpIpClient(
     interface Listener {
         fun onEvent(event: PtpEvent) {}
 
-        /** Chamado uma única vez quando a conexão cai (ou é fechada por [close], com cause nulo). */
+        /** Called once when the connection drops (or is closed by [close], with a null cause). */
         fun onDisconnected(cause: Throwable?) {}
     }
 
     init {
-        require(clientGuid.size == 16) { "GUID deve ter 16 bytes" }
+        require(clientGuid.size == 16) { "GUID must be 16 bytes" }
     }
 
     private val lock = ReentrantLock(true)
@@ -61,19 +61,19 @@ class PtpIpClient(
     @Volatile
     private var disconnectNotified = false
 
-    /** Nome informado pela câmera no handshake (ex.: "D5300"). */
+    /** Name reported by the camera during the handshake (e.g. "D5300"). */
     var cameraName: String = ""
         private set
 
     var deviceInfo: DeviceInfo? = null
         private set
 
-    // ---------------------------------------------------------------- conexão
+    // ---------------------------------------------------------------- connection
 
-    /** Abre os canais de comando e eventos, faz o handshake, abre sessão e lê o DeviceInfo. */
+    /** Opens the command and event channels, performs the handshake, opens a session and reads DeviceInfo. */
     fun connect(sessionId: Int = 1): DeviceInfo {
         lock.withLock {
-            check(!closed) { "Cliente já foi fechado" }
+            check(!closed) { "Client already closed" }
             try {
                 val cmd = PtpIpChannel(openSocket())
                 command = cmd
@@ -91,12 +91,12 @@ class PtpIpClient(
                     PtpIpPacketType.INIT_COMMAND_ACK -> {
                         val r = PtpReader(ack)
                         val number = r.u32()
-                        r.skip(16) // GUID da câmera
+                        r.skip(16) // camera GUID
                         cameraName = r.utf16z()
                         number
                     }
                     PtpIpPacketType.INIT_FAIL -> throw PtpIpInitException(if (ack.size >= 4) PtpReader(ack).u32() else 0)
-                    else -> throw PtpProtocolException("Resposta inesperada ao Init Command: tipo ${ackHeader.type}")
+                    else -> throw PtpProtocolException("Unexpected reply to Init Command: type ${ackHeader.type}")
                 }
 
                 val ev = PtpIpChannel(openSocket())
@@ -108,14 +108,14 @@ class PtpIpClient(
                     PtpIpPacketType.INIT_EVENT_ACK -> Unit
                     PtpIpPacketType.INIT_FAIL ->
                         throw PtpIpInitException(if (evPayload.size >= 4) PtpReader(evPayload).u32() else 0)
-                    else -> throw PtpProtocolException("Resposta inesperada ao Init Event: tipo ${evHeader.type}")
+                    else -> throw PtpProtocolException("Unexpected reply to Init Event: type ${evHeader.type}")
                 }
-                // O canal de eventos fica ocioso por longos períodos: sem timeout de leitura.
+                // The event channel stays idle for long periods: no read timeout.
                 ev.socket.soTimeout = 0
                 isConnected = true
                 startEventThread(ev)
 
-                // OpenSession usa TransactionID 0; as transações seguintes começam em 1.
+                // OpenSession uses TransactionID 0; the following transactions start at 1.
                 nextTransactionId = 0
                 val open = transactionLocked(PtpOperation.OPEN_SESSION, intArrayOf(sessionId), null)
                 if (open.code != PtpResponseCode.OK && open.code != PtpResponseCode.SESSION_ALREADY_OPEN) {
@@ -196,12 +196,12 @@ class PtpIpClient(
         return PtpEvent(code, tid, params)
     }
 
-    // ---------------------------------------------------------------- transações
+    // ---------------------------------------------------------------- transactions
 
     /**
-     * Executa uma operação sem fase de dados de saída. Os dados recebidos (se houver) vão para
-     * [receiver]. Erros de I/O derrubam a conexão (ela não pode ser reaproveitada no meio de
-     * uma transação).
+     * Runs an operation without an outgoing data phase. Received data (if any) goes to
+     * [receiver]. I/O errors drop the connection (it cannot be reused in the middle of a
+     * transaction).
      */
     fun transaction(operation: Int, params: IntArray = IntArray(0), receiver: PtpDataReceiver? = null): PtpResponse =
         lock.withLock {
@@ -215,16 +215,16 @@ class PtpIpClient(
         }
 
     private fun ensureConnected() {
-        if (closed || !isConnected || command == null) throw IOException("Não conectado à câmera")
+        if (closed || !isConnected || command == null) throw IOException("Not connected to the camera")
     }
 
     private fun transactionLocked(operation: Int, params: IntArray, receiver: PtpDataReceiver?): PtpResponse {
-        require(params.size <= 5) { "PTP aceita no máximo 5 parâmetros" }
-        val cmd = command ?: throw IOException("Não conectado à câmera")
+        require(params.size <= 5) { "PTP accepts at most 5 parameters" }
+        val cmd = command ?: throw IOException("Not connected to the camera")
         val tid = nextTransactionId++
 
         val request = PtpWriter(32)
-            .u32(1) // DataPhaseInfo: sem dados de saída
+            .u32(1) // DataPhaseInfo: no outgoing data
             .u16(operation)
             .u32(tid)
         params.forEach { request.u32(it) }
@@ -257,7 +257,7 @@ class PtpIpClient(
                     val code = r.u16()
                     val respTid = r.u32()
                     val respParams = IntArray(r.remaining / 4) { r.u32() }
-                    if (respTid != tid) continue // resposta atrasada de outra transação
+                    if (respTid != tid) continue // late response from another transaction
                     return PtpResponse(code, respTid, respParams)
                 }
                 PtpIpPacketType.PROBE_REQUEST -> {
@@ -284,8 +284,8 @@ class PtpIpClient(
     }
 
     /**
-     * Executa a operação, repetindo enquanto a câmera responder DeviceBusy, e lança
-     * [PtpResponseException] se o resultado final não for OK.
+     * Runs the operation, retrying while the camera answers DeviceBusy, and throws
+     * [PtpResponseException] if the final result is not OK.
      */
     fun checkedTransaction(
         operation: Int,
@@ -306,7 +306,7 @@ class PtpIpClient(
         }
     }
 
-    /** Executa a operação e devolve todos os dados recebidos. */
+    /** Runs the operation and returns all received data. */
     fun collect(operation: Int, params: IntArray = IntArray(0), maxSize: Int = 64 shl 20): ByteArray {
         var collector: Collector? = null
         checkedTransaction(operation, params, { Collector(maxSize).also { collector = it } })
@@ -317,14 +317,14 @@ class PtpIpClient(
         private val out = ByteArrayOutputStream()
 
         override fun onData(buffer: ByteArray, offset: Int, length: Int) {
-            if (out.size() + length > maxSize) throw PtpProtocolException("Dados excedem $maxSize bytes")
+            if (out.size() + length > maxSize) throw PtpProtocolException("Data exceeds $maxSize bytes")
             out.write(buffer, offset, length)
         }
 
         fun toByteArray(): ByteArray = out.toByteArray()
     }
 
-    // ---------------------------------------------------------------- operações
+    // ---------------------------------------------------------------- operations
 
     fun supports(operation: Int): Boolean = deviceInfo?.supports(operation) == true
 
@@ -333,15 +333,15 @@ class PtpIpClient(
     fun getStorageIds(): IntArray = PtpReader(collect(PtpOperation.GET_STORAGE_IDS)).u32Array()
 
     /**
-     * Lista handles de objetos. Com parent = 0 a câmera retorna todos os objetos (inclusive
-     * pastas) de forma recursiva.
+     * Lists object handles. With parent = 0 the camera returns every object (folders included)
+     * recursively.
      */
     fun getObjectHandles(storageId: Int = PTP_ALL_STORAGES, format: Int = 0, parent: Int = 0): IntArray =
         PtpReader(collect(PtpOperation.GET_OBJECT_HANDLES, intArrayOf(storageId, format, parent))).u32Array()
 
     fun getObjectInfo(handle: Int): ObjectInfo = ObjectInfo.parse(collect(PtpOperation.GET_OBJECT_INFO, intArrayOf(handle)))
 
-    /** Miniatura embutida (normalmente JPEG 160x120). Retorna null se não houver. */
+    /** Embedded thumbnail (usually a 160x120 JPEG). Returns null if there is none. */
     fun getThumb(handle: Int): ByteArray? = try {
         collect(PtpOperation.GET_THUMB, intArrayOf(handle), maxSize = 4 shl 20).takeIf { it.isNotEmpty() }
     } catch (e: PtpResponseException) {
@@ -349,7 +349,7 @@ class PtpIpClient(
         else throw e
     }
 
-    /** Preview maior da Nikon (se suportado pelo modelo). */
+    /** Nikon larger preview (if the model supports it). */
     fun getLargeThumb(handle: Int): ByteArray? {
         if (!supports(PtpOperation.NIKON_GET_LARGE_THUMB)) return null
         return try {
@@ -360,11 +360,11 @@ class PtpIpClient(
     }
 
     /**
-     * Lê um trecho do arquivo ([offset], até [maxBytes]) e entrega a [sink].
-     * @return quantos bytes foram recebidos.
+     * Reads part of the file (from [offset], up to [maxBytes]) and hands it to [sink].
+     * @return how many bytes were received.
      */
     fun getPartialObject(handle: Int, offset: Long, maxBytes: Int, sink: PtpDataReceiver): Int {
-        require(offset in 0..0xFFFFFFFFL) { "Offset fora do limite de 32 bits" }
+        require(offset in 0..0xFFFFFFFFL) { "Offset exceeds the 32-bit limit" }
         var received = 0
         checkedTransaction(
             PtpOperation.GET_PARTIAL_OBJECT,
@@ -383,14 +383,14 @@ class PtpIpClient(
         return received
     }
 
-    /** Baixa o arquivo inteiro numa única transação (use quando GetPartialObject não existir). */
+    /** Downloads the whole file in a single transaction (use when GetPartialObject is unavailable). */
     fun getObject(handle: Int, sink: PtpDataReceiver) {
         checkedTransaction(PtpOperation.GET_OBJECT, intArrayOf(handle), { sink })
     }
 
-    // ---------------------------------------------------------------- encerramento
+    // ---------------------------------------------------------------- shutdown
 
-    /** Fecha a sessão educadamente (se possível em até 2 s) e encerra os sockets. */
+    /** Closes the session politely (within 2 s if possible) and closes the sockets. */
     override fun close() {
         if (closed) return
         if (lock.tryLock(2, TimeUnit.SECONDS)) {

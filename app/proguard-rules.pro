@@ -1,1 +1,1 @@
-# Regras do R8 para o build release. O app não usa reflexão; nada extra é necessário por enquanto.
+# R8 rules for the release build. The app uses no reflection, so nothing extra is needed for now.

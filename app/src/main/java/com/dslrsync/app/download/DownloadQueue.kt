@@ -3,6 +3,7 @@ package com.dslrsync.app.download
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
+import com.dslrsync.app.camera.CameraError
 import com.dslrsync.app.camera.MediaItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,14 +16,16 @@ data class DownloadTask(
     val item: MediaItem,
     val status: TaskStatus = TaskStatus.QUEUED,
     val bytesDone: Long = 0,
-    val error: String? = null,
+    val error: CameraError? = null,
 )
+
+/** Shown while the service retries after a connection problem. */
+data class RetryNotice(val attempt: Int, val max: Int)
 
 data class DownloadState(
     val tasks: List<DownloadTask> = emptyList(),
     val bytesPerSecond: Long = 0,
-    /** Mensagem temporária (ex.: "Reconectando…"). */
-    val notice: String? = null,
+    val notice: RetryNotice? = null,
 ) {
     val current: DownloadTask? get() = tasks.firstOrNull { it.status == TaskStatus.RUNNING }
     val isActive: Boolean get() = tasks.any { it.status == TaskStatus.QUEUED || it.status == TaskStatus.RUNNING }
@@ -42,16 +45,16 @@ data class DownloadState(
     val fraction: Float get() = if (bytesTotal > 0) (bytesDone.toDouble() / bytesTotal).toFloat() else 0f
 }
 
-/** Fila de downloads, observada pela UI e consumida pelo [DownloadService]. */
+/** Download queue, observed by the UI and consumed by [DownloadService]. */
 class DownloadQueue(private val context: Context) {
     private val _state = MutableStateFlow(DownloadState())
     val state: StateFlow<DownloadState> = _state.asStateFlow()
 
-    /** Adiciona itens (ignorando os que já estão na fila) e inicia o serviço. */
+    /** Adds items (skipping those already queued) and starts the service. */
     fun enqueue(items: List<MediaItem>) {
         if (items.isEmpty()) return
         _state.update { s ->
-            // Remove da lista os concluídos de rodadas anteriores quando nada está ativo.
+            // When nothing is running, drop the finished tasks of previous rounds.
             val base = if (s.isActive) s.tasks else emptyList()
             val pending = base.filter { it.status == TaskStatus.QUEUED || it.status == TaskStatus.RUNNING }
                 .map { it.item.key }.toSet()
@@ -71,12 +74,12 @@ class DownloadQueue(private val context: Context) {
         }
     }
 
-    /** Limpa o painel depois que tudo terminou. */
+    /** Clears the panel once everything has finished. */
     fun clearFinished() {
         _state.update { s -> if (s.isActive) s else DownloadState() }
     }
 
-    // ---- usados pelo serviço
+    // ---- used by the service
 
     internal fun next(): DownloadTask? {
         var picked: DownloadTask? = null
@@ -106,7 +109,7 @@ class DownloadQueue(private val context: Context) {
         }
     }
 
-    internal fun finish(key: String, status: TaskStatus, error: String? = null) {
+    internal fun finish(key: String, status: TaskStatus, error: CameraError? = null) {
         _state.update { s ->
             s.copy(
                 tasks = s.tasks.map {
@@ -117,7 +120,7 @@ class DownloadQueue(private val context: Context) {
         }
     }
 
-    internal fun notice(message: String?) {
-        _state.update { it.copy(notice = message) }
+    internal fun notice(notice: RetryNotice?) {
+        _state.update { it.copy(notice = notice) }
     }
 }

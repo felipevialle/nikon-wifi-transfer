@@ -1,6 +1,6 @@
 package com.dslrsync.ptp
 
-/** Dataset DeviceInfo (PTP 5.5.1). */
+/** DeviceInfo dataset (PTP 5.5.1). */
 data class DeviceInfo(
     val standardVersion: Int,
     val vendorExtensionId: Int,
@@ -59,12 +59,12 @@ data class DeviceInfo(
     }
 }
 
-/** Dataset ObjectInfo (PTP 5.5.2). */
+/** ObjectInfo dataset (PTP 5.5.2). */
 data class ObjectInfo(
     val storageId: Int,
     val objectFormat: Int,
     val protectionStatus: Int,
-    /** Tamanho em bytes (u32). */
+    /** Size in bytes (u32). */
     val compressedSize: Long,
     val thumbFormat: Int,
     val thumbCompressedSize: Long,
@@ -78,7 +78,7 @@ data class ObjectInfo(
     val associationDesc: Int,
     val sequenceNumber: Int,
     val filename: String,
-    /** Formato ISO 8601 compacto: YYYYMMDDThhmmss[.s][Z|+hhmm]. */
+    /** Compact ISO 8601 format: YYYYMMDDThhmmss[.s][Z|+hhmm]. */
     val captureDate: String,
     val modificationDate: String,
     val keywords: String,
@@ -127,7 +127,7 @@ data class ObjectInfo(
                 associationDesc = r.u32(),
                 sequenceNumber = r.u32(),
                 filename = r.ptpString(),
-                // Alguns firmwares omitem os campos finais; trate-os como opcionais.
+                // Some firmwares omit the trailing fields; treat them as optional.
                 captureDate = if (r.remaining > 0) r.ptpString() else "",
                 modificationDate = if (r.remaining > 0) r.ptpString() else "",
                 keywords = if (r.remaining > 0) r.ptpString() else "",
@@ -136,7 +136,7 @@ data class ObjectInfo(
     }
 }
 
-/** Evento assíncrono enviado pela câmera. */
+/** Asynchronous event sent by the camera. */
 data class PtpEvent(val code: Int, val transactionId: Int, val params: IntArray) {
     override fun equals(other: Any?): Boolean =
         other is PtpEvent && code == other.code && transactionId == other.transactionId && params.contentEquals(other.params)
@@ -144,14 +144,14 @@ data class PtpEvent(val code: Int, val transactionId: Int, val params: IntArray)
     override fun hashCode(): Int = 31 * (31 * code + transactionId) + params.contentHashCode()
 }
 
-/** Resposta de uma operação. */
+/** Response to an operation. */
 class PtpResponse(val code: Int, val transactionId: Int, val params: IntArray) {
     val isOk: Boolean get() = code == PtpResponseCode.OK
 }
 
-/** Recebe os dados de uma transação conforme chegam (streaming). */
+/** Receives the data of a transaction as it arrives (streaming). */
 interface PtpDataReceiver {
-    /** Tamanho total anunciado pela câmera (pode ser 0xFFFFFFFFFFFFFFFF se desconhecido). */
+    /** Total size announced by the camera (may be 0xFFFFFFFFFFFFFFFF if unknown). */
     fun onStart(totalLength: Long) {}
 
     fun onData(buffer: ByteArray, offset: Int, length: Int)

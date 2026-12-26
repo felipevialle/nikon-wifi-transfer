@@ -63,7 +63,7 @@ class PtpIpClientTest {
         assertEquals("Nikon Corporation", info.manufacturer)
         assertTrue(client.supports(PtpOperation.GET_PARTIAL_OBJECT))
         assertTrue(client.isConnected)
-        // OpenSession com TransactionID 0, GetDeviceInfo com 1.
+        // OpenSession uses TransactionID 0, GetDeviceInfo uses 1.
         assertEquals(listOf(PtpOperation.OPEN_SESSION, PtpOperation.GET_DEVICE_INFO), camera.operations.take(2))
         assertEquals(listOf(0, 1), camera.transactionIds.take(2))
     }
@@ -85,7 +85,7 @@ class PtpIpClientTest {
         assertEquals("20261224T183012", jpg.captureDate)
         assertFalse(jpg.isFolder)
 
-        // Transaction IDs crescem sem repetir.
+        // Transaction IDs grow without repeating.
         assertEquals(camera.transactionIds.indices.toList(), camera.transactionIds)
     }
 
@@ -98,7 +98,7 @@ class PtpIpClientTest {
             }
         })
         client.connect()
-        client.getStorageIds() // a câmera falsa envia um probe no canal de comando aqui
+        client.getStorageIds() // the fake camera sends a probe on the command channel here
         client.getObjectHandles()
 
         val deadline = System.currentTimeMillis() + 3_000

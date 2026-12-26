@@ -9,7 +9,8 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.ServiceCompat
-import com.dslrsync.app.camera.CameraSession
+import com.dslrsync.app.camera.CameraError
+import com.dslrsync.app.camera.FileGoneException
 import com.dslrsync.app.camera.MediaItem
 import com.dslrsync.app.graph
 import com.dslrsync.ptp.PtpDataReceiver
@@ -25,14 +26,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.FileNotFoundException
 import java.io.IOException
 
 /**
- * Serviço em primeiro plano (tipo connectedDevice) que baixa a fila da [DownloadQueue].
+ * Foreground service (type connectedDevice) that downloads the [DownloadQueue].
  *
- * Mantém o processo vivo (e com ele o pedido de rede do Wi-Fi da câmera), segura um wake lock
- * parcial e um Wi-Fi lock para a transferência continuar com a tela bloqueada e o app fechado.
+ * It keeps the process alive (and with it the camera Wi-Fi network request) and holds a partial
+ * wake lock and a Wi-Fi lock so the transfer continues with the screen locked and the app closed.
  */
 class DownloadService : Service() {
 
@@ -70,7 +70,7 @@ class DownloadService : Service() {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
             )
         } catch (e: Exception) {
-            Log.e(TAG, "Não foi possível iniciar em primeiro plano", e)
+            Log.e(TAG, "Could not start in the foreground", e)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -81,7 +81,7 @@ class DownloadService : Service() {
             notifier = scope.launch {
                 while (isActive) {
                     delay(1_000)
-                    // Sob a trava: não repostar a notificação depois que o serviço a removeu.
+                    // Under the lock: never re-post the notification after the service removed it.
                     synchronized(notifyLock) {
                         if (running) notifications.updateProgress(queue.state.value)
                     }
@@ -95,8 +95,8 @@ class DownloadService : Service() {
         while (true) {
             val task = queue.next()
             if (task == null) {
-                // Verifica e encerra na main thread, a mesma de onStartCommand: sem corrida
-                // com um enqueue() que chegue neste instante.
+                // Check and stop on the main thread, the same one onStartCommand runs on: no race
+                // with an enqueue() arriving right now.
                 val finished = withContext(Dispatchers.Main) {
                     if (queue.state.value.isActive) {
                         false
@@ -144,6 +144,14 @@ class DownloadService : Service() {
                 }
             }
 
+            fun write(buffer: ByteArray, offset: Int, length: Int) {
+                try {
+                    t.write(buffer, offset, length)
+                } catch (e: IOException) {
+                    throw StorageException(e)
+                }
+            }
+
             while (true) {
                 if (queue.isCancelled(item.key)) throw DownloadCancelled()
                 try {
@@ -155,22 +163,22 @@ class DownloadService : Service() {
                         t.seek(chunkStart)
                         val n = session.readChunk(item, chunkStart, CHUNK_SIZE, object : PtpDataReceiver {
                             override fun onData(buffer: ByteArray, offset: Int, length: Int) {
-                                t.write(buffer, offset, length)
+                                write(buffer, offset, length)
                                 inChunk += length
                                 meter.add(length)
                                 report(chunkStart + inChunk)
                             }
                         })
-                        if (n <= 0) throw IOException("A câmera não enviou dados")
+                        if (n <= 0) throw IOException("The camera sent no data")
                         offset = chunkStart + n
                     } else {
-                        // Sem GetPartialObject: arquivo inteiro numa transação, do zero.
+                        // No GetPartialObject: whole file in one transaction, from the start.
                         offset = 0
                         t.seek(0)
                         session.readWhole(item, object : PtpDataReceiver {
                             override fun onData(buffer: ByteArray, offset0: Int, length: Int) {
-                                if (queue.isCancelled(item.key)) throw IOException("Cancelado")
-                                t.write(buffer, offset0, length)
+                                if (queue.isCancelled(item.key)) throw IOException("Cancelled")
+                                write(buffer, offset0, length)
                                 offset += length
                                 meter.add(length)
                                 report(offset)
@@ -186,14 +194,14 @@ class DownloadService : Service() {
                         continue
                     }
                     throw e
-                } catch (e: FileNotFoundException) {
+                } catch (e: FileGoneException) {
                     throw e
                 } catch (e: IOException) {
                     if (queue.isCancelled(item.key)) throw DownloadCancelled()
                     failures++
-                    Log.w(TAG, "Falha baixando ${item.filename} (tentativa $failures)", e)
+                    Log.w(TAG, "Failed downloading ${item.filename} (attempt $failures)", e)
                     if (failures > MAX_RETRIES) throw e
-                    queue.notice("Conexão instável — tentando de novo ($failures/$MAX_RETRIES)…")
+                    queue.notice(RetryNotice(failures, MAX_RETRIES))
                     delay(minOf(2_000L * failures, 15_000L))
                 }
             }
@@ -211,10 +219,10 @@ class DownloadService : Service() {
             target?.let { graph.writer.delete(it.uri) }
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Download falhou: ${item.filename}", e)
+            Log.e(TAG, "Download failed: ${item.filename}", e)
             target?.close()
             target?.let { graph.writer.delete(it.uri) }
-            queue.finish(item.key, TaskStatus.FAILED, CameraSession.describe(e))
+            queue.finish(item.key, TaskStatus.FAILED, CameraError.from(e))
         }
     }
 
@@ -246,14 +254,14 @@ class DownloadService : Service() {
     }
 
     override fun onDestroy() {
-        // Se o sistema destruir o serviço no meio, marca o que sobrou como cancelado.
+        // If the system destroys the service mid-way, mark what is left as cancelled.
         if (worker != null) queue.cancelAll()
         scope.cancel()
         releaseLocks()
         super.onDestroy()
     }
 
-    /** Velocidade média dos últimos ~5 segundos. */
+    /** Average speed over the last ~5 seconds. */
     private class SpeedMeter {
         private val times = ArrayDeque<Long>()
         private val sizes = ArrayDeque<Int>()

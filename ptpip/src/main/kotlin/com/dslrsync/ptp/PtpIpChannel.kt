@@ -8,9 +8,9 @@ import java.io.InputStream
 import java.net.Socket
 
 /**
- * Um socket TCP PTP/IP (canal de comando ou de eventos), com leitura de pacotes em streaming.
+ * One PTP/IP TCP socket (command or event channel) with streaming packet reads.
  *
- * Cada pacote: comprimento total (u32 LE, inclui o cabeçalho) + tipo (u32 LE) + payload.
+ * Each packet: total length (u32 LE, header included) + type (u32 LE) + payload.
  */
 class PtpIpChannel(val socket: Socket) : Closeable {
     private val input: InputStream = BufferedInputStream(socket.getInputStream(), 256 * 1024)
@@ -36,14 +36,14 @@ class PtpIpChannel(val socket: Socket) : Closeable {
         val r = PtpReader(small)
         val length = r.u32Long()
         val type = r.u32()
-        if (length < HEADER_SIZE) throw PtpProtocolException("Pacote PTP/IP com comprimento inválido: $length")
+        if (length < HEADER_SIZE) throw PtpProtocolException("PTP/IP packet with invalid length: $length")
         return Header(length, type)
     }
 
-    /** Lê o payload inteiro (para pacotes pequenos: respostas, eventos, inits). */
+    /** Reads the whole payload (for small packets: responses, events, inits). */
     fun readPayload(header: Header, maxLength: Int = 1 shl 20): ByteArray {
         val len = header.payloadLength
-        if (len > maxLength) throw PtpProtocolException("Pacote tipo ${header.type} grande demais: $len bytes")
+        if (len > maxLength) throw PtpProtocolException("Packet of type ${header.type} too large: $len bytes")
         val buf = ByteArray(len.toInt())
         readFully(buf, 0, buf.size)
         return buf
@@ -54,10 +54,10 @@ class PtpIpChannel(val socket: Socket) : Closeable {
         return PtpReader(small, 0, 4).u32()
     }
 
-    /** Lê até [length] bytes (ao menos 1). */
+    /** Reads up to [length] bytes (at least 1). */
     fun readSome(buf: ByteArray, offset: Int, length: Int): Int {
         val n = input.read(buf, offset, length)
-        if (n < 0) throw EOFException("Conexão encerrada pela câmera")
+        if (n < 0) throw EOFException("Connection closed by the camera")
         return n
     }
 

@@ -63,12 +63,19 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dslrsync.app.R
 import com.dslrsync.app.camera.MediaItem
 import com.dslrsync.app.camera.MediaKind
 import com.dslrsync.app.camera.SessionState
@@ -77,7 +84,6 @@ import com.dslrsync.app.download.TaskStatus
 import com.dslrsync.app.formatBytes
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 private sealed interface GridEntry {
     val key: String
@@ -91,7 +97,7 @@ private sealed interface GridEntry {
     }
 }
 
-/** Agrupa por dia (mais recente primeiro), mantendo a ordem dos itens dentro do dia. */
+/** Groups by day (newest first), keeping the item order within each day. */
 private fun buildEntries(items: List<MediaItem>): List<GridEntry> {
     val groups = items.groupBy { it.day }.entries.sortedWith(compareByDescending(nullsFirst()) { it.key })
     val out = ArrayList<GridEntry>(items.size + groups.size)
@@ -121,7 +127,7 @@ fun GalleryScreen(vm: MainViewModel, state: SessionState) {
 
     BackHandler(enabled = selection.isNotEmpty()) { vm.clearSelection() }
 
-    // Android 13+: pede permissão de notificação no primeiro download (o progresso aparece lá).
+    // Android 13+: ask for the notification permission on the first download (progress shows there).
     val context = LocalContext.current
     var pending by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -139,7 +145,7 @@ fun GalleryScreen(vm: MainViewModel, state: SessionState) {
         }
     }
 
-    val model = (state as? SessionState.Connected)?.model ?: "Câmera"
+    val model = (state as? SessionState.Connected)?.model?.ifBlank { null } ?: stringResource(R.string.camera_default_name)
     Scaffold(
         topBar = {
             TopAppBar(
@@ -147,17 +153,22 @@ fun GalleryScreen(vm: MainViewModel, state: SessionState) {
                     Column {
                         Text(model)
                         Text(
-                            if (listing.loading) "Lendo cartão… ${listing.scanned}/${listing.total}" else "${listing.items.size} arquivos",
+                            if (listing.loading) {
+                                stringResource(R.string.gallery_reading, listing.scanned, listing.total)
+                            } else {
+                                pluralStringResource(R.plurals.gallery_files, listing.items.size, listing.items.size)
+                            },
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
                 },
                 actions = {
                     IconButton(onClick = vm::refresh, enabled = !listing.loading) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Atualizar lista")
+                        Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.refresh))
                     }
+                    LanguageMenuButton()
                     IconButton(onClick = vm::disconnect) {
-                        Icon(Icons.Filled.Close, contentDescription = "Desconectar")
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.disconnect))
                     }
                 },
             )
@@ -180,11 +191,7 @@ fun GalleryScreen(vm: MainViewModel, state: SessionState) {
     ) { padding ->
         Column(Modifier.padding(padding)) {
             if (state is SessionState.Lost) {
-                Banner(
-                    text = state.message,
-                    action = "Reconectar",
-                    onAction = vm::reconnect,
-                )
+                Banner(text = state.error.text(), action = stringResource(R.string.reconnect), onAction = vm::reconnect)
             }
             if (listing.loading) {
                 LinearProgressIndicator(
@@ -192,7 +199,7 @@ fun GalleryScreen(vm: MainViewModel, state: SessionState) {
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            listing.error?.let { Banner(text = it, action = "Tentar de novo", onAction = vm::refresh) }
+            listing.error?.let { Banner(text = it.text(), action = stringResource(R.string.retry), onAction = vm::refresh) }
 
             Row(
                 Modifier
@@ -204,23 +211,23 @@ fun GalleryScreen(vm: MainViewModel, state: SessionState) {
                     FilterChip(
                         selected = filter == f,
                         onClick = { vm.filter.value = f },
-                        label = { Text("${f.label} (${counts[f] ?: 0})") },
+                        label = { Text(stringResource(R.string.filter_count, stringResource(f.label), counts[f] ?: 0)) },
                     )
                 }
                 FilterChip(
                     selected = hideDownloaded,
                     onClick = { vm.hideDownloaded.value = !hideDownloaded },
-                    label = { Text("Ocultar baixados") },
+                    label = { Text(stringResource(R.string.hide_downloaded)) },
                 )
             }
             Row(Modifier.padding(horizontal = 4.dp)) {
                 TextButton(onClick = { vm.setSelected(visible, true) }, enabled = visible.isNotEmpty()) {
-                    Text("Selecionar todos")
+                    Text(stringResource(R.string.select_all))
                 }
                 TextButton(
                     onClick = { vm.setSelected(visible.filter { it.key !in downloaded }, true) },
                     enabled = visible.any { it.key !in downloaded },
-                ) { Text("Só os não baixados") }
+                ) { Text(stringResource(R.string.select_not_downloaded)) }
             }
 
             if (entries.isEmpty() && !listing.loading) {
@@ -230,7 +237,7 @@ fun GalleryScreen(vm: MainViewModel, state: SessionState) {
                         .fillMaxWidth(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Nenhum arquivo", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.no_files), style = MaterialTheme.typography.bodyLarge)
                 }
             } else LazyVerticalGrid(
                 columns = GridCells.Adaptive(108.dp),
@@ -258,6 +265,7 @@ fun GalleryScreen(vm: MainViewModel, state: SessionState) {
                         is GridEntry.Cell -> MediaCell(
                             item = e.item,
                             selected = e.item.key in selection,
+                            selectionMode = selection.isNotEmpty(),
                             downloaded = e.item.key in downloaded,
                             cached = vm::cachedThumbnail,
                             loader = vm::thumbnail,
@@ -270,21 +278,61 @@ fun GalleryScreen(vm: MainViewModel, state: SessionState) {
     }
 }
 
+/**
+ * Round selection marker, shared by the day headers and the thumbnails: an empty ring when
+ * unselected, a filled check when selected.
+ */
+@Composable
+private fun SelectionCircle(
+    selected: Boolean,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    size: Dp = 24.dp,
+    onImage: Boolean = false,
+) {
+    if (selected) {
+        Icon(
+            Icons.Filled.CheckCircle,
+            contentDescription = contentDescription,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = modifier
+                .size(size)
+                .background(if (onImage) Color.White else MaterialTheme.colorScheme.surface, CircleShape),
+        )
+    } else {
+        Box(
+            modifier
+                .size(size)
+                .semantics { if (contentDescription != null) this.contentDescription = contentDescription }
+                .then(if (onImage) Modifier.background(Color.Black.copy(alpha = 0.25f), CircleShape) else Modifier)
+                .border(2.dp, if (onImage) Color.White else MaterialTheme.colorScheme.outline, CircleShape),
+        )
+    }
+}
+
 @Composable
 private fun DayHeader(day: LocalDate?, count: Int, allSelected: Boolean, onToggle: () -> Unit) {
-    val format = remember { DateTimeFormatter.ofPattern("EEE, d 'de' MMM 'de' yyyy", Locale.getDefault()) }
+    val pattern = stringResource(R.string.day_format)
+    val locale = LocalConfiguration.current.locales[0]
+    val format = remember(pattern, locale) { DateTimeFormatter.ofPattern(pattern, locale) }
+    val label = day?.format(format) ?: stringResource(R.string.no_date)
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, top = 8.dp),
+            .padding(top = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        IconButton(onClick = onToggle) {
+            SelectionCircle(
+                selected = allSelected,
+                contentDescription = stringResource(if (allSelected) R.string.unselect_day else R.string.select_day),
+            )
+        }
         Text(
-            (day?.format(format) ?: "Sem data") + " · $count",
+            stringResource(R.string.day_header, label, count),
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = onToggle) { Text(if (allSelected) "Desmarcar dia" else "Selecionar dia") }
     }
 }
 
@@ -292,6 +340,7 @@ private fun DayHeader(day: LocalDate?, count: Int, allSelected: Boolean, onToggl
 private fun MediaCell(
     item: MediaItem,
     selected: Boolean,
+    selectionMode: Boolean,
     downloaded: Boolean,
     cached: (MediaItem) -> ImageBitmap?,
     loader: suspend (MediaItem) -> ImageBitmap?,
@@ -358,45 +407,55 @@ private fun MediaCell(
         ) {
             when (item.kind) {
                 MediaKind.VIDEO -> Tag {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = "Vídeo", tint = Color.White, modifier = Modifier.size(14.dp))
+                    Icon(
+                        Icons.Filled.PlayArrow,
+                        contentDescription = stringResource(R.string.video),
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp),
+                    )
                 }
-                MediaKind.RAW -> Tag { Text("RAW", color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
+                MediaKind.RAW -> Tag {
+                    Text(
+                        stringResource(R.string.raw_tag),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
                 else -> Unit
+            }
+            if (downloaded) {
+                Tag(background = Color(0xCC2E7D32)) {
+                    Icon(
+                        Icons.Filled.Done,
+                        contentDescription = stringResource(R.string.already_downloaded),
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
             }
         }
 
-        if (selected) {
-            Icon(
-                Icons.Filled.CheckCircle,
-                contentDescription = "Selecionado",
-                tint = MaterialTheme.colorScheme.primary,
+        // Same round marker as the day header; the empty ring only shows while selecting.
+        if (selected || selectionMode) {
+            SelectionCircle(
+                selected = selected,
+                contentDescription = stringResource(if (selected) R.string.item_selected else R.string.item_not_selected),
+                onImage = true,
+                size = 22.dp,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(4.dp)
-                    .background(Color.White, CircleShape)
-                    .size(22.dp),
-            )
-        } else if (downloaded) {
-            Icon(
-                Icons.Filled.Done,
-                contentDescription = "Já baixado",
-                tint = Color.White,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(4.dp)
-                    .background(Color(0xCC2E7D32), CircleShape)
-                    .padding(2.dp)
-                    .size(14.dp),
+                    .padding(4.dp),
             )
         }
     }
 }
 
 @Composable
-private fun Tag(content: @Composable () -> Unit) {
+private fun Tag(background: Color = Color.Black.copy(alpha = 0.6f), content: @Composable () -> Unit) {
     Box(
         Modifier
-            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
+            .background(background, RoundedCornerShape(4.dp))
             .padding(horizontal = 4.dp, vertical = 1.dp),
         contentAlignment = Alignment.Center,
     ) { content() }
@@ -434,12 +493,12 @@ private fun SelectionBar(count: Int, bytes: Long, onClear: () -> Unit, onDownloa
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("$count selecionado${if (count == 1) "" else "s"}", style = MaterialTheme.typography.titleSmall)
+                Text(pluralStringResource(R.plurals.selection_count, count, count), style = MaterialTheme.typography.titleSmall)
                 Text(formatBytes(bytes), style = MaterialTheme.typography.bodySmall)
             }
-            TextButton(onClick = onClear) { Text("Limpar") }
+            TextButton(onClick = onClear) { Text(stringResource(R.string.clear)) }
             Spacer(Modifier.size(4.dp))
-            Button(onClick = onDownload) { Text("Baixar") }
+            Button(onClick = onDownload) { Text(stringResource(R.string.download)) }
         }
     }
 }
@@ -458,43 +517,44 @@ private fun DownloadPanel(state: DownloadState, onCancel: () -> Unit, onDismiss:
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "Baixando ${state.finished + state.failed + 1} de ${state.total}",
+                            stringResource(R.string.downloading_n_of, state.finished + state.failed + 1, state.total),
                             style = MaterialTheme.typography.titleSmall,
                         )
                         Text(
                             listOfNotNull(
                                 current?.item?.filename,
-                                state.bytesPerSecond.takeIf { it > 0 }?.let { "${formatBytes(it)}/s" },
-                                "${formatBytes(state.bytesDone)} de ${formatBytes(state.bytesTotal)}",
+                                state.bytesPerSecond.takeIf { it > 0 }?.let { stringResource(R.string.speed, formatBytes(it)) },
+                                stringResource(R.string.bytes_of, formatBytes(state.bytesDone), formatBytes(state.bytesTotal)),
                             ).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    TextButton(onClick = onCancel) { Text("Cancelar") }
+                    TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
                 }
                 LinearProgressIndicator(progress = { state.fraction }, modifier = Modifier.fillMaxWidth())
                 Text(
-                    state.notice ?: "Pode bloquear a tela ou usar outros apps: o download continua.",
+                    state.notice?.let { stringResource(R.string.retrying, it.attempt, it.max) }
+                        ?: stringResource(R.string.download_keeps_running),
                     style = MaterialTheme.typography.labelSmall,
                 )
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         listOfNotNull(
-                            "${state.finished} baixado${if (state.finished == 1) "" else "s"}",
-                            state.failed.takeIf { it > 0 }?.let { "$it com erro" },
-                            state.cancelled.takeIf { it > 0 }?.let { "$it cancelado${if (it == 1) "" else "s"}" },
+                            pluralStringResource(R.plurals.downloads_done, state.finished, state.finished),
+                            if (state.failed > 0) pluralStringResource(R.plurals.downloads_failed, state.failed, state.failed) else null,
+                            if (state.cancelled > 0) pluralStringResource(R.plurals.downloads_cancelled, state.cancelled, state.cancelled) else null,
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = onDismiss) { Text("OK") }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) }
                 }
-                state.tasks.filter { it.status == TaskStatus.FAILED }.take(3).forEach {
+                state.tasks.filter { it.status == TaskStatus.FAILED }.take(3).forEach { task ->
                     Text(
-                        "${it.item.filename}: ${it.error ?: "erro"}",
+                        stringResource(R.string.task_error, task.item.filename, task.error?.text() ?: ""),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )

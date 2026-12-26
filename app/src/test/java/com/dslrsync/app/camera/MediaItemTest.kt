@@ -32,7 +32,7 @@ class MediaItemTest {
         assertEquals(expected, MediaItem.parseDate("20261224T183012.0"))
         assertEquals(expected, MediaItem.parseDate("20261224T183012-0300"))
         assertNull(MediaItem.parseDate(""))
-        assertNull(MediaItem.parseDate("lixo"))
+        assertNull(MediaItem.parseDate("garbage"))
     }
 
     @Test
